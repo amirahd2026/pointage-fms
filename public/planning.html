@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning des cours – FMS UM6P</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>
+.wrap{max-width:1300px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.chips .lbl{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px;text-transform:uppercase;min-width:130px}
+button.chip{min-height:34px;padding:0 14px;font-size:13px;background:#fff;color:var(--main);border:2px solid var(--line)}
+button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}
+.cal{display:grid;min-width:860px}
+.cal .h{font-weight:700;color:var(--main);font-size:13px;padding:6px 8px 10px;border-bottom:2px solid var(--line)}
+.cal .h.today{color:var(--bright)}
+.cal .col{position:relative;border-left:1px solid var(--line)}
+.cal .hr{position:absolute;left:0;right:0;border-top:1px dashed #e3eae5}
+.cal .tm{position:relative;font-size:11px;color:var(--muted)}
+.cal .tm span{position:absolute;right:8px;transform:translateY(-50%)}
+.ev{position:absolute;border-radius:10px;padding:5px 8px;font-size:12px;line-height:1.3;overflow:hidden;background:#e6f4ea;border-left:4px solid var(--bright);color:var(--ink)}
+.ev b{display:block;color:var(--main)}
+.ev .meta{color:var(--muted);font-size:11px}
+.ev .ln{display:block;font-size:12.5px;font-weight:600;color:#1f2d28;line-height:1.35;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .ln i{font-style:normal;display:inline-block;min-width:38px;font-size:9.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;background:rgba(255,255,255,.85);border-radius:5px;padding:1px 5px;margin-right:6px;color:#5d7a71;text-align:center}
+.ev b.cn{display:block;font-size:14px;line-height:1.25;margin:3px 0 5px;font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
+.legend span.sw{width:14px;height:14px;border-radius:4px;display:inline-block;margin-right:6px;vertical-align:-2px}
+.ev.cx{background:#f1f1f1;border-left-color:#b3b3b3}.ev.cx b{text-decoration:line-through;color:#777}
+.tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.8px;padding:1px 6px;border-radius:6px;background:#e6e6e6;color:#666;margin-left:4px}
+.day{margin:18px 0 8px;font-weight:700;color:var(--main)}
+.item{border-left:4px solid var(--bright);background:#f6faf7;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.item.cx{border-left-color:#b3b3b3;background:#f1f1f1}.item.cx b{text-decoration:line-through}
+.item .k{display:inline-block;min-width:44px;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:#5d7a71}
+</style>
+</head>
+<body>
+<div class="top"><div class="brand">UM6P · FMS · PLANNING DES COURS</div><h1 id="title">Planning de la semaine</h1></div>
+<div class="wrap">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="row"><button class="ghost small" id="prev">‹ Semaine précédente</button><input type="date" id="week" style="width:auto"><button class="ghost small" id="next">Semaine suivante ›</button></div>
+      <span class="muted" id="upd"></span>
+    </div>
+    <div id="chips" style="margin-top:6px"></div>
+  </div>
+  <div class="card" style="overflow-x:auto"><div id="out"><p class="muted">Chargement…</p></div></div>
+</div>
+<script>
+{
+const PROMOS=[...[1,2,3,4,5].map(i=>'Médecine '+i),...[1,2,3,4,5].map(i=>'Pharmacie '+i),...[1,2,3].map(i=>'Soins infirmiers '+i),'Kinésithérapie 1'];
+const GROUPS=[['Médecine',PROMOS.slice(0,5)],['Pharmacie',PROMOS.slice(5,10)],['Soins infirmiers',PROMOS.slice(10,13)],['Kinésithérapie',PROMOS.slice(13)]];
+const JOURS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mondayOf=d=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7));return t.toISOString().slice(0,10);};
+const addDays=(d,n)=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);};
+const fmtD=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
+const toMin=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+(b||0);};
+const today=()=>{const n=new Date();return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;};
+const q=new URLSearchParams(location.search);
+let promo=q.get('promo');try{if(!PROMOS.includes(promo))promo=localStorage.getItem('pl_promo');}catch(e){}
+if(!PROMOS.includes(promo))promo=PROMOS[0];
+$('week').value=mondayOf(q.get('semaine')||today());
+let data=[],timer=null,colors={};
+const PAL=['#2e7d32','#1565c0','#6a1b9a','#c62828','#ef6c00','#00838f','#ad1457','#558b2f','#4527a0','#795548','#b8860b','#37474f'];
+const normTxt=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const matKey=c=>normTxt(String(c).split(/\s+[–-]\s+/)[0]);
+function colorOf(c){const k=matKey(c);if(colors[k])return colors[k];let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return PAL[h%PAL.length];}
+function chips(){$('chips').innerHTML=GROUPS.map(([g,ps])=>`<div class="chips"><span class="lbl">${g}</span>${ps.map(p=>`<button class="chip ${p===promo?'on':''}" data-p="${p}">${p.replace(g+' ','Année ')}</button>`).join('')}</div>`).join('');}
+function agenda(list,monday){
+  const nd=list.some(c=>new Date(c.date+'T12:00:00').getDay()===6)?6:5;
+  let s=8*60,e=18*60;list.forEach(c=>{s=Math.min(s,toMin(c.debut));e=Math.max(e,toMin(c.fin));});
+  s=Math.floor(s/60)*60;e=Math.ceil(e/60)*60;const PX=1.45,H=(e-s)*PX;
+  let h=`<div class="cal" style="grid-template-columns:52px repeat(${nd},minmax(0,1fr))"><div class="h"></div>`;
+  for(let d=0;d<nd;d++){const ds=addDays(monday,d);h+=`<div class="h ${ds===today()?'today':''}">${JOURS[d]} ${fmtD(ds)}</div>`;}
+  h+=`<div class="tm" style="height:${H}px">`;for(let m=s;m<=e;m+=60)h+=`<span style="top:${(m-s)*PX}px">${String(m/60).padStart(2,'0')}:00</span>`;h+='</div>';
+  for(let d=0;d<nd;d++){
+    const ds=addDays(monday,d),items=list.filter(c=>c.date===ds).sort((a,b)=>a.debut.localeCompare(b.debut));
+    // colonnes côte à côte seulement pour les cours qui se chevauchent
+    const lane=new Map(),cnt=new Map();let grp=[],lanes=[],gEnd=-1;
+    const flush=()=>{grp.forEach(x=>cnt.set(x,lanes.length));grp=[];lanes=[];};
+    items.forEach(c=>{if(toMin(c.debut)>=gEnd)flush();let i=lanes.findIndex(x=>x<=toMin(c.debut));if(i<0){i=lanes.length;lanes.push(0);}lanes[i]=toMin(c.fin);lane.set(c,i);grp.push(c);gEnd=Math.max(gEnd,toMin(c.fin));});flush();
+    h+=`<div class="col" style="height:${H}px">`;for(let m=s;m<=e;m+=60)h+=`<div class="hr" style="top:${(m-s)*PX}px"></div>`;
+    for(const c of items){const l=lane.get(c),n=cnt.get(c)||1,col=colorOf(c.cours);h+=`<div class="ev ${c.cancelled?'cx':''}" title="${esc(c.cours)}" style="background:${col}1c;border-left-color:${col};top:${(toMin(c.debut)-s)*PX+1}px;height:${Math.max(22,(toMin(c.fin)-toMin(c.debut))*PX-3)}px;left:calc(${l*100/n}% + 3px);width:calc(${100/n}% - 6px)"><span class="meta">${c.debut}–${c.fin}${c.groupe?' · '+esc(c.groupe):''}</span>${c.cancelled?'<span class="tag">ANNULÉ</span>':''}<b class="cn" style="color:${col}">${esc(c.cours)}</b><span class="ln"><i>Prof</i>${esc(c.enseignant||'à préciser')}</span><span class="ln"><i>Salle</i>${esc(c.salle||'à préciser')}</span></div>`;}
+    h+='</div>';}
+  const seen=new Map();list.forEach(c=>{const k=matKey(c.cours);if(!seen.has(k))seen.set(k,String(c.cours).split(/\s+[–-]\s+/)[0]);});
+  return h+'</div>'+`<div class="legend">${[...seen.values()].map(n=>`<span><span class="sw" style="background:${colorOf(n)}"></span>${esc(n)}</span>`).join('')}</div>`;
+}
+function dayList(list){
+  let h='',cur='';
+  for(const c of list){if(c.date!==cur){cur=c.date;const d=new Date(c.date+'T12:00:00');h+=`<div class="day">${JOURS[(d.getDay()+6)%7]} ${fmtD(c.date)}</div>`;}
+    h+=`<div class="item ${c.cancelled?'cx':''}" style="border-left-color:${colorOf(c.cours)}"><span class="muted">${c.debut}–${c.fin}${c.groupe?' · '+esc(c.groupe):''}</span>${c.cancelled?'<span class="tag">ANNULÉ</span>':''}<br><b style="color:${colorOf(c.cours)};font-size:16px">${esc(c.cours)}</b><br><span><b class="k">Prof</b> ${esc(c.enseignant||'à préciser')}</span><br><span><b class="k">Salle</b> ${esc(c.salle||'à préciser')}</span></div>`;}
+  return h;
+}
+function render(){
+  const monday=$('week').value;
+  $('title').textContent=`${promo} · semaine du ${fmtD(monday)}`;
+  if(!data.length){$('out').innerHTML='<p class="muted">Aucun cours publié pour cette semaine.</p>';return;}
+  $('out').innerHTML=innerWidth<760?dayList(data):agenda(data,monday);
+}
+async function load(quiet){
+  const monday=mondayOf($('week').value||today());$('week').value=monday;
+  history.replaceState(null,'',`?promo=${encodeURIComponent(promo)}&semaine=${monday}`);try{localStorage.setItem('pl_promo',promo);}catch(e){}
+  if(!quiet)$('out').innerHTML='<p class="muted">Chargement…</p>';
+  try{const r=await fetch(`/api/public/week?promo=${encodeURIComponent(promo)}&monday=${monday}`,{cache:'no-store'}).then(r=>r.json());
+    if(r.ok){colors=r.colors||{};data=r.courses.sort((a,b)=>(a.date+a.debut).localeCompare(b.date+b.debut));render();$('upd').textContent='Mis à jour à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}}
+  catch(e){$('upd').textContent='Connexion perdue, nouvel essai dans une minute.';}
+  clearTimeout(timer);timer=setTimeout(()=>load(true),60000);
+}
+$('chips').onclick=e=>{const b=e.target.closest('button[data-p]');if(!b)return;promo=b.dataset.p;chips();load();};
+$('week').onchange=()=>load();
+$('prev').onclick=()=>{$('week').value=addDays(mondayOf($('week').value),-7);load();};
+$('next').onclick=()=>{$('week').value=addDays(mondayOf($('week').value),7);load();};
+let rw;addEventListener('resize',()=>{clearTimeout(rw);rw=setTimeout(render,150);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load(true);});
+chips();load();
+}
+</script>
+</body>
+</html>

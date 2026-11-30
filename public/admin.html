@@ -21,6 +21,7 @@ td input.cell.saved{border-color:var(--bright);background:#eef8f0}
 .sticky{position:sticky;top:0;background:var(--cream);z-index:2;padding:10px 0}
 .miss{background:#fcebd9}
 .wrap{max-width:1500px}
+[hidden]{display:none!important}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .chips .lbl{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px;text-transform:uppercase;min-width:130px}
 button.chip{min-height:34px;padding:0 14px;font-size:13px;background:#fff;color:var(--main);border:2px solid var(--line)}
@@ -54,6 +55,24 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
 .bar{height:10px;border-radius:6px;background:#e3eae5;overflow:hidden;min-width:120px}.bar i{display:block;height:100%;background:var(--bright)}
 .bar i.lo{background:#e8892b}.bar i.vlo{background:var(--red)}
 @media(max-width:700px){.mail{grid-template-columns:minmax(0,1fr)}}
+.cal .col{cursor:copy}
+.ev .ln{display:block;font-size:12.5px;font-weight:600;color:#1f2d28;line-height:1.35;margin-top:2px;overflow:hidden}
+.ev .ln i{font-style:normal;display:inline-block;min-width:38px;font-size:9.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;background:rgba(255,255,255,.85);border-radius:5px;padding:1px 5px;margin-right:6px;color:#5d7a71;text-align:center}
+.ev b.cn{display:block;font-size:14px;line-height:1.25;margin:3px 0 5px;font-weight:700}
+.ev .nd{color:var(--red);font-weight:600}
+.ev .st{margin-top:4px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
+.legend label{display:inline-flex;align-items:center;gap:7px;margin:0;font-weight:500;cursor:pointer;color:var(--ink)}
+.legend input{position:absolute;opacity:0;width:1px;height:1px}
+.legend .sw{width:16px;height:16px;border-radius:5px;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.ev.draft{border:2px dashed #e8892b;border-left-width:4px;background:#fffaf3}
+.ev.cx{background:#f1f1f1;border-left-color:#b3b3b3;opacity:.75}.ev.cx b{text-decoration:line-through;color:#777}
+.ev .tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.8px;padding:1px 6px;border-radius:6px;margin-left:4px;background:#fdf1e4;color:#c56a12}
+.ev.cx .tag{background:#e6e6e6;color:#666}
+.drawer{position:fixed;top:0;right:0;width:440px;max-width:100%;height:100%;overflow:auto;background:#fff;box-shadow:-12px 0 40px rgba(0,40,30,.18);padding:24px;z-index:30}
+.drawer .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#pubBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+#pubBar .pubBtn{background:#c56a12}
 </style>
 </head>
 <body>
@@ -62,7 +81,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
 
   <div class="card" id="login" hidden>
     <h2>Connexion</h2>
-    <form id="lf"><label for="key">Code administrateur</label><input id="key" type="password" autocomplete="current-password">
+    <form id="lf"><label for="key">Code d’accès</label><input id="key" type="password" autocomplete="current-password">
     <label class="muted" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="remember" style="width:auto">Rester connecté sur cet appareil</label>
     <div class="err" id="lerr"></div><button>Se connecter</button></form>
   </div>
@@ -73,10 +92,13 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
       <button data-tab="presences">Présences par promotion</button>
       <button data-tab="import">Importer un planning</button>
       <button data-tab="promos">Promotions et étudiants</button>
+      <button data-tab="refs">Salles et enseignants</button>
       <button data-tab="emails">Emails</button>
       <button data-tab="kpis">KPIs scolarité</button>
       <button data-tab="events">Événements</button>
-      <button class="ghost" id="logout" style="margin-left:auto">Se déconnecter</button>
+      <button data-tab="access" id="accessTab" hidden>Accès</button>
+      <span class="muted" id="meName" style="margin-left:auto;align-self:center;font-size:13px"></span>
+      <button class="ghost" id="logout">Se déconnecter</button>
     </div>
 
     <!-- PLANNING -->
@@ -89,6 +111,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
         <div id="promoChips"></div>
         <div class="row" style="margin-top:14px;justify-content:space-between"><p class="muted" id="weekInfo" style="margin:0"></p>
           <div class="row" id="viewSw"><button class="chip on" data-view="cal">Agenda de la semaine</button><button class="chip" data-view="list">Liste (modifier salle et enseignant)</button></div></div>
+        <div id="pubBar"></div>
       </div>
       <div class="card" style="overflow-x:auto"><div id="weekTable"></div></div>
     </section>
@@ -118,7 +141,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
         <div id="eList" style="margin-top:8px"></div>
         <div id="ePrev2"></div>
       </div>
-      <div class="card">
+      <div class="card" id="sCard">
         <h2>Paramètres</h2>
         <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
           <div><label for="sScol">Email du gestionnaire de scolarité (rapports de présence)</label><input id="sScol" placeholder="prenom.nom@um6p.ma"></div>
@@ -126,7 +149,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
         </div>
         <div class="row" style="margin-top:12px"><button id="sSave">Enregistrer</button><span class="muted" id="sMsg"></span></div>
       </div>
-      <div class="card">
+      <div class="card" id="tCard">
         <h2>Modèles d’emails</h2>
         <p class="muted" style="margin-top:-4px">Champs remplis automatiquement : {{cours}} {{promotion}} {{groupe}} {{date}} {{horaire}} {{salle}} {{enseignant}} {{changements}} {{inscrits}} {{presents}} {{absents}} {{taux}} {{liste_absents}} {{liste_retards}} {{signature}}</p>
         <div id="tplBox"></div>
@@ -141,13 +164,18 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
           <div class="row" id="kPresets"><button class="chip" data-k="week">Cette semaine</button><button class="chip" data-k="last">Semaine dernière</button><button class="chip" data-k="month">Ce mois</button><button class="chip on" data-k="sem">Depuis le début du semestre</button></div>
           <div class="row"><input type="date" id="kFrom" style="width:auto"><span class="muted">au</span><input type="date" id="kTo" style="width:auto"><button class="small" id="kGo">Afficher</button><button class="ghost small" id="kExport">Exporter (Excel)</button></div>
         </div>
+        <div id="kChips" style="margin-top:10px"></div>
         <p class="muted" style="margin:12px 0 0">Calculé sur les séances déjà commencées, pour les promotions dont la liste d’étudiants est enregistrée (stages et externats exclus).</p>
       </div>
-      <div class="card" id="kSum"></div>
-      <div class="card"><h2>Par promotion</h2><div style="overflow-x:auto"><table id="kPromo"></table></div></div>
+      <div class="card"><h2 id="kTitle" style="margin-top:0">Tableau de bord global · toutes les promotions</h2><div id="kSum"></div></div>
+      <div class="card" id="kPromoCard"><h2>Par promotion <span class="muted" style="font-size:13px;font-weight:400">· cliquez sur une promotion pour la voir seule</span></h2><div style="overflow-x:auto"><table id="kPromo"></table></div></div>
+      <div class="card"><h2>Par matière</h2><div style="overflow-x:auto"><table id="kMat"></table></div></div>
       <div class="card"><h2>Évolution par semaine</h2><div style="overflow-x:auto"><table id="kWeeks"></table></div></div>
       <div class="card"><h2>Séances avec le plus faible taux de présence</h2><div style="overflow-x:auto"><table id="kLow"></table></div></div>
       <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Étudiants à suivre</h2><label class="muted" style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400">Taux d’absence à partir de <input type="number" id="kThr" value="20" min="0" max="100" style="width:80px"> %</label></div><div style="overflow-x:auto;margin-top:10px"><table id="kStud"></table></div></div>
+      <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Heures enseignées par enseignant</h2><button class="small" id="kHoursMail">Préparer l’email à la scolarité</button></div>
+        <p class="muted" style="margin:10px 0 0">Séances du planning publié, non annulées et déjà commencées, sur la période choisie. « Avec pointage » : au moins un étudiant a pointé, ce qui confirme que la séance a eu lieu.</p>
+        <div style="overflow-x:auto;margin-top:10px"><table id="kHours"></table></div><div id="kMail"></div></div>
     </section>
 
     <!-- IMPORT -->
@@ -198,6 +226,63 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
       </div>
     </section>
 
+    <!-- ACCÈS -->
+    <section id="t-access" hidden>
+      <div class="card">
+        <h2>Accès à la plateforme</h2>
+        <p class="muted" style="margin-top:-4px">Chaque personne reçoit un code personnel. Un responsable de promotion ne voit et ne modifie que le planning, les présences et les emails de ses promotions. Un administrateur a accès à toutes les promotions. Seul le code principal permet de gérer ces accès.</p>
+        <div style="overflow-x:auto"><table id="uList"></table></div>
+      </div>
+      <div class="card">
+        <h2 id="uTitle">Ajouter une personne</h2>
+        <div class="grid">
+          <div><label for="uName">Nom et prénom</label><input id="uName"></div>
+          <div><label for="uEmail">Email (pour lui envoyer son code)</label><input id="uEmail" type="email" placeholder="prenom.nom@um6p.ma"></div>
+          <div><label for="uRole">Rôle</label><select id="uRole"><option value="responsable">Responsable de promotion(s)</option><option value="admin">Administrateur (toutes les promotions)</option></select></div>
+        </div>
+        <div id="uPromoBox"><label>Promotions dont la personne est responsable</label><div id="uPromos"></div></div>
+        <div class="row" style="margin-top:14px"><button id="uSave">Créer l’accès</button><button class="ghost" id="uCancel" hidden>Annuler la modification</button><span class="muted" id="uMsg"></span></div>
+        <div id="uCode"></div>
+      </div>
+    </section>
+
+    <!-- SALLES ET ENSEIGNANTS -->
+    <section id="t-refs" hidden>
+      <div class="card">
+        <h2>Salles et enseignants</h2>
+        <p class="muted" style="margin-top:-4px">Ces listes apparaissent en choix lors de la saisie du planning (on peut toujours taper une autre valeur). L’email de l’enseignant se remplit tout seul quand on le choisit.</p>
+        <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
+          <div><label for="rRooms">Salles (une par ligne)</label><textarea id="rRooms" rows="14" placeholder="Amphi TC-1-03&#10;T3-1-03&#10;Salle de simulation"></textarea></div>
+          <div><label for="rTeach">Enseignants (une ligne par enseignant : Nom ; email, ou liste copiée depuis Outlook)</label><textarea id="rTeach" rows="14" placeholder="Pr Nasser LAOUALI ; nasser.laouali@um6p.ma&#10;Dr El BAIRI ; elbairi@um6p.ma"></textarea>
+            <p class="muted" style="margin:6px 0 0">Vous pouvez aussi coller deux colonnes copiées depuis Excel (Nom, Email).</p></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button id="rSave">Enregistrer les listes</button><span class="muted" id="rMsg"></span></div>
+      </div>
+    </section>
+
+    <!-- SAISIE D'UN COURS -->
+    <div class="drawer" id="editor" hidden>
+      <div class="row" style="justify-content:space-between"><h2 id="edTitle" style="margin:0">Nouveau cours</h2><button class="ghost small" id="edClose">Fermer</button></div>
+      <p class="muted" id="edStatus" style="margin:10px 0 0"></p>
+      <form id="edForm" novalidate>
+        <label for="edPromo">Promotion</label><select id="edPromo"></select>
+        <label for="edCours">Cours</label><input id="edCours" list="dlCours" autocomplete="off">
+        <div class="grid">
+          <div><label for="edDate">Date</label><input type="date" id="edDate"></div>
+          <div><label for="edGroupe">Groupe (facultatif)</label><input id="edGroupe" placeholder="G1, G2…"></div>
+          <div><label for="edDebut">Début</label><input type="time" id="edDebut" step="300"></div>
+          <div><label for="edFin">Fin</label><input type="time" id="edFin" step="300"></div>
+        </div>
+        <label for="edSalle">Salle</label><input id="edSalle" list="dlRooms" autocomplete="off" placeholder="Choisir dans la liste ou saisir">
+        <label for="edEns">Enseignant</label><input id="edEns" list="dlTeach" autocomplete="off" placeholder="Choisir dans la liste ou saisir">
+        <label for="edEmail">Email de l’enseignant</label><input id="edEmail" type="email" placeholder="se remplit tout seul si l’enseignant est connu">
+        <label for="edColor">Couleur de la matière (s’applique à tous ses cours)</label><input id="edColor" type="color" style="width:90px;height:44px;padding:4px">
+        <div class="err" id="edErr"></div><div id="edWarn"></div>
+        <div class="row" style="margin-top:16px"><button id="edSave">Enregistrer</button><button type="button" class="danger" id="edDel" hidden></button><button type="button" class="ghost" id="edAtt" hidden>Présences et QR code</button></div>
+      </form>
+    </div>
+    <datalist id="dlRooms"></datalist><datalist id="dlTeach"></datalist><datalist id="dlCours"></datalist>
+
     <!-- DÉTAIL PRÉSENCES (cours ou événement) -->
     <div class="card" id="detail" hidden>
       <div class="row" style="justify-content:space-between"><h2 id="dname" style="margin:0"></h2><button class="ghost small" id="dclose">Fermer</button></div>
@@ -215,6 +300,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
 </div>
 <script>
 {
+let ME=null;
 const PROMOS=[...[1,2,3,4,5].map(i=>'Médecine '+i),...[1,2,3,4,5].map(i=>'Pharmacie '+i),...[1,2,3].map(i=>'Soins infirmiers '+i),'Kinésithérapie 1'];
 const JOURS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
 const $=i=>document.getElementById(i);
@@ -234,9 +320,16 @@ async function start(){
   const r=await get('admin/check');
   if(!r.ok){key='';try{sessionStorage.removeItem('pt_admin');localStorage.removeItem('pt_admin');}catch(e){}$('login').hidden=false;$('lerr').textContent=r.error||'';return;}
   $('login').hidden=true;$('app').hidden=false;
+  ME=r.me||{name:'',role:'super',promos:null};
+  if(ME.promos){const ok=p=>ME.promos.includes(p);PROMOS.splice(0,PROMOS.length,...PROMOS.filter(ok));
+    for(const g of GROUPS)g[1].splice(0,g[1].length,...g[1].filter(ok));for(let i=GROUPS.length-1;i>=0;i--)if(!GROUPS[i][1].length)GROUPS.splice(i,1);
+    document.querySelector('.tabs button[data-tab=events]').hidden=true;$('sCard').hidden=true;$('tCard').hidden=true;}
+  $('accessTab').hidden=ME.role!=='super';$('meName').textContent=ME.name?`Connecté : ${ME.name}`:'';
+  if(!PROMOS.length){$('app').innerHTML='<div class="card"><p class="err" style="margin:0">Aucune promotion n’est rattachée à votre accès. Contactez l’administrateur.</p></div>';return;}
   $('promoFilter').innerHTML+=PROMOS.map(p=>`<option>${p}</option>`).join('');
   $('pPromo').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');
   $('ePromo').innerHTML+=PROMOS.map(p=>`<option>${p}</option>`).join('');
+  $('edPromo').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');loadRefs();
   let qp=new URLSearchParams(location.search).get('promo');try{if(!qp)qp=localStorage.getItem('pt_promo');}catch(e){}
   $('promoFilter').value=qp&&PROMOS.includes(qp)?qp:PROMOS[0];
   renderChips();
@@ -250,14 +343,17 @@ $('lf').onsubmit=e=>{e.preventDefault();key=$('key').value.trim();try{sessionSto
 $('logout').onclick=()=>{try{sessionStorage.removeItem('pt_admin');localStorage.removeItem('pt_admin');}catch(e){}location.reload();};
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button[data-tab]');if(!b)return;
   document.querySelectorAll('.tabs button[data-tab]').forEach(x=>x.classList.toggle('on',x===b));
-  ['planning','presences','emails','kpis','import','promos','events'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.tab);$('detail').hidden=true;
+  $('editor').hidden=true;
+  ['planning','presences','refs','emails','kpis','import','promos','events','access'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.tab);$('detail').hidden=true;
   if(b.dataset.tab==='promos')loadPromos();if(b.dataset.tab==='events')loadEvents();if(b.dataset.tab==='planning')loadWeek();
   if(b.dataset.tab==='presences'){if($('promoFilter').value)$('pPromo').value=$('promoFilter').value;loadPresences();}
   if(b.dataset.tab==='emails'){if(!$('eWeek').value)$('eWeek').value=$('weekDate').value;loadEmails();}
-  if(b.dataset.tab==='kpis'&&!kData)kPreset('sem');};
+  if(b.dataset.tab==='kpis'&&!kData)kPreset('sem');
+  if(b.dataset.tab==='refs')loadRefs(true);
+  if(b.dataset.tab==='access')loadUsers();};
 
 // ---------- PLANNING ----------
-let week=[],view='cal';
+let week=[],view='cal',pubInfo={},refs={rooms:[],teachers:[],colors:{}};
 const EXT=/externship|internship|stage/i;
 const toMin=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+(b||0);};
 const GROUPS=[['Médecine',PROMOS.slice(0,5)],['Pharmacie',PROMOS.slice(5,10)],['Soins infirmiers',PROMOS.slice(10,13)],['Kinésithérapie',PROMOS.slice(13)]];
@@ -267,24 +363,30 @@ function renderChips(){
   $('promoChips').innerHTML=(view==='list'?`<div class="chips"><span class="lbl">Promotion</span><button class="chip ${f?'':'on'}" data-p="">Toutes</button></div>`:'')+GROUPS.map(([g,ps])=>`<div class="chips"><span class="lbl">${g}</span>${ps.map(p=>`<button class="chip ${p===f?'on':''}" data-p="${p}">${p.replace(g+' ','Année ')}${rt(p)}</button>`).join('')}</div>`).join('');
 }
 const started=c=>new Date(c.date+'T'+c.debut+':00')<=new Date();
-function promoRate(p){const cs=week.filter(c=>c.promotion===p&&started(c)&&!EXT.test(c.cours)&&c.expected);const e=cs.reduce((s,c)=>s+c.expected,0),pr=cs.reduce((s,c)=>s+c.present,0);return e?{n:cs.length,e,pr,rate:pr/e}:null;}
+function promoRate(p){const cs=week.filter(c=>c.promotion===p&&started(c)&&!EXT.test(c.cours)&&!c.cancelled&&c.status!=='draft'&&c.expected);const e=cs.reduce((s,c)=>s+c.expected,0),pr=cs.reduce((s,c)=>s+c.present,0);return e?{n:cs.length,e,pr,rate:pr/e}:null;}
 function syncURL(){try{if($('promoFilter').value)localStorage.setItem('pt_promo',$('promoFilter').value);}catch(e){}const f=$('promoFilter').value;history.replaceState(null,'','?semaine='+$('weekDate').value+(f?'&promo='+encodeURIComponent(f):''));}
 $('promoChips').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;$('promoFilter').value=b.dataset.p;renderChips();renderWeek();});
 $('viewSw').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(!b)return;view=b.dataset.view;document.querySelectorAll('#viewSw button').forEach(x=>x.classList.toggle('on',x===b));if(view==='cal'&&!$('promoFilter').value)$('promoFilter').value=PROMOS[0];renderWeek();});
 function calHTML(list,monday){
   const nd=list.some(c=>new Date(c.date+'T12:00:00').getDay()===6)?6:5;
   let s=8*60,e=18*60;list.forEach(c=>{s=Math.min(s,toMin(c.debut));e=Math.max(e,toMin(c.fin));});
-  s=Math.floor(s/60)*60;e=Math.ceil(e/60)*60;const PX=1.15,H=(e-s)*PX;
-  let h=`<div class="cal" style="grid-template-columns:52px repeat(${nd},minmax(0,1fr))"><div class="h"></div>`;
+  s=Math.floor(s/60)*60;e=Math.ceil(e/60)*60;const PX=1.45,H=(e-s)*PX;
+  let h=`<div class="cal" data-s="${s}" data-px="${PX}" style="grid-template-columns:52px repeat(${nd},minmax(0,1fr))"><div class="h"></div>`;
   for(let d=0;d<nd;d++)h+=`<div class="h">${JOURS[d]} ${fmtD(addDays(monday,d)).slice(0,5)}</div>`;
   h+=`<div class="tm" style="height:${H}px">`;for(let m=s;m<=e;m+=60)h+=`<span style="top:${(m-s)*PX}px">${String(m/60).padStart(2,'0')}:00</span>`;h+='</div>';
   for(let d=0;d<nd;d++){
     const ds=addDays(monday,d),items=list.filter(c=>c.date===ds).sort((a,b)=>a.debut.localeCompare(b.debut));
-    const lanes=[],lane=new Map();items.forEach(c=>{let i=lanes.findIndex(end=>end<=toMin(c.debut));if(i<0){i=lanes.length;lanes.push(0);}lanes[i]=toMin(c.fin);lane.set(c,i);});
-    const n=Math.max(1,lanes.length);
-    h+=`<div class="col" style="height:${H}px">`;for(let m=s;m<=e;m+=60)h+=`<div class="hr" style="top:${(m-s)*PX}px"></div>`;
-    for(const c of items){const ext=EXT.test(c.cours),miss=!ext&&(!c.salle||!c.enseignant),l=lane.get(c);
-      h+=`<div class="ev ${ext?'ext':miss?'miss':''}" data-id="${esc(c.id)}" title="${esc(c.cours)}" style="top:${(toMin(c.debut)-s)*PX+1}px;height:${Math.max(22,(toMin(c.fin)-toMin(c.debut))*PX-3)}px;left:calc(${l*100/n}% + 3px);width:calc(${100/n}% - 6px)"><span class="meta">${c.debut}–${c.fin}${c.groupe?' · '+esc(c.groupe):''}</span><b>${esc(c.cours)}</b><span class="meta">${ext?'':esc(c.salle||'Salle à préciser')}${c.enseignant?' · '+esc(c.enseignant):''}</span>${!ext&&started(c)?(c.expected?`<br><span class="st ${c.present/c.expected<.7?'lo':''}">✓ ${c.present} présents · ✗ ${c.expected-c.present} absents · ${Math.round(c.present/c.expected*100)} %</span>`:`<br><span class="st">${c.count} présents</span>`):''}</div>`;}
+    // colonnes côte à côte seulement pour les cours qui se chevauchent
+    const lane=new Map(),cnt=new Map();let grp=[],lanes=[],gEnd=-1;
+    const flush=()=>{grp.forEach(x=>cnt.set(x,lanes.length));grp=[];lanes=[];};
+    items.forEach(c=>{if(toMin(c.debut)>=gEnd)flush();let i=lanes.findIndex(x=>x<=toMin(c.debut));if(i<0){i=lanes.length;lanes.push(0);}lanes[i]=toMin(c.fin);lane.set(c,i);grp.push(c);gEnd=Math.max(gEnd,toMin(c.fin));});flush();
+    h+=`<div class="col" data-date="${ds}" title="Cliquez sur un créneau libre pour ajouter un cours" style="height:${H}px">`;for(let m=s;m<=e;m+=60)h+=`<div class="hr" style="top:${(m-s)*PX}px"></div>`;
+    for(const c of items){const ext=EXT.test(c.cours),l=lane.get(c),n=cnt.get(c)||1,col=ext?'#9aa7b4':colorOf(c.cours);
+      const tag=c.cancelled?'<span class="tag">ANNULÉ</span>':c.status==='draft'?'<span class="tag">BROUILLON</span>':'',live=!ext&&!c.cancelled&&c.status!=='draft'&&started(c);
+      h+=`<div class="ev ${c.status==='draft'?'draft':''} ${c.cancelled?'cx':''}" data-id="${esc(c.id)}" title="${esc(c.cours)}${c.salle?' · '+esc(c.salle):''}${c.enseignant?' · '+esc(c.enseignant):''}" style="background:${col}1c;border-left-color:${col};top:${(toMin(c.debut)-s)*PX+1}px;height:${Math.max(22,(toMin(c.fin)-toMin(c.debut))*PX-3)}px;left:calc(${l*100/n}% + 3px);width:calc(${100/n}% - 6px)">`
+       +`<span class="meta">${c.debut}–${c.fin}${c.groupe?' · '+esc(c.groupe):''}</span>${tag}<b class="cn" style="color:${col}">${esc(c.cours)}</b>`
+       +(ext?'':`<span class="ln"><i>Prof</i>${c.enseignant?esc(c.enseignant):'<span class="nd">à préciser</span>'}</span><span class="ln"><i>Salle</i>${c.salle?esc(c.salle):'<span class="nd">à préciser</span>'}</span>`)
+       +(live?(c.expected?`<span class="st ${c.present/c.expected<.7?'lo':''}">✓ ${c.present} présents · ✗ ${c.expected-c.present} absents · ${Math.round(c.present/c.expected*100)} %</span>`:`<span class="st">${c.count} présents</span>`):'')+`</div>`;}
     h+='</div>';}
   return h+'</div>';
 }
@@ -292,16 +394,16 @@ async function loadWeek(){
   const monday=mondayOf($('weekDate').value||new Date().toISOString().slice(0,10));$('weekDate').value=monday;
   $('weekTable').innerHTML='<p class="muted">Chargement…</p>';
   const r=await get('admin/week?monday='+monday);if(!r.ok){$('weekTable').innerHTML=`<p class="err">${esc(r.error)}</p>`;return;}
-  week=r.courses;renderWeek();
+  week=r.courses;pubInfo=r.published||{};renderWeek();
 }
 function renderWeek(){
   const f=$('promoFilter').value,list=week.filter(c=>!f||c.promotion===f),monday=$('weekDate').value;
   const noRoom=list.filter(c=>!c.salle&&!/externship|internship|stage/i.test(c.cours)).length,noT=list.filter(c=>!c.enseignant&&!/externship|internship|stage/i.test(c.cours)).length;
   const pr=f?promoRate(f):null;
   $('weekInfo').textContent=`Semaine du ${fmtD(monday)} au ${fmtD(addDays(monday,4))} · ${list.length} cours${list.length?` · ${noRoom} sans salle · ${noT} sans enseignant`:''}${pr?` · présence ${Math.round(pr.rate*100)} % sur ${pr.n} cours passés (${pr.pr} présences sur ${pr.e} attendues)`:''}`;
-  renderChips();syncURL();
+  renderChips();syncURL();renderPubBar(f,list,monday);
   if(!list.length){$('weekTable').innerHTML='<p class="muted">Aucun cours cette semaine. Importez le planning dans l’onglet « Importer un planning ».</p>';return;}
-  if(view==='cal'){$('weekTable').innerHTML=calHTML(list,monday)+'<p class="muted" style="margin:14px 0 0">Cliquez sur un cours pour voir la liste de présence et afficher le QR code. Pour les cours passés : présents, absents et taux de présence de la promotion. Orange : salle ou enseignant à préciser (onglet Liste).</p>';return;}
+  if(view==='cal'){$('weekTable').innerHTML=calHTML(list,monday)+legendHTML(list)+'<p class="muted" style="margin:14px 0 0">Cliquez sur un cours pour voir la liste de présence et afficher le QR code. Pour les cours passés : présents, absents et taux de présence de la promotion. Cliquez sur un créneau libre pour ajouter un cours.</p>';return;}
   let html='',cur='';
   for(const c of list){
     if(c.date!==cur){if(cur)html+='</tbody></table>';cur=c.date;const d=new Date(c.date+'T12:00:00');
@@ -310,8 +412,8 @@ function renderWeek(){
     html+=`<tr data-id="${esc(c.id)}"><td style="white-space:nowrap"><input class="cell" data-f="debut" value="${esc(c.debut)}" style="min-width:64px;width:64px"> – <input class="cell" data-f="fin" value="${esc(c.fin)}" style="min-width:64px;width:64px"></td>
       <td style="white-space:nowrap">${esc(c.promotion)}${c.groupe?`<br><span class="pill">${esc(c.groupe)}</span>`:''}</td>
       <td style="min-width:220px">${esc(c.cours)}${c.history?.length?'<br><span class="badge" title="Modifié">MODIFIÉ</span>':''}</td>
-      <td><input class="cell ${!c.salle&&!ext?'miss':''}" data-f="salle" value="${esc(c.salle)}"></td>
-      <td><input class="cell ${!c.enseignant&&!ext?'miss':''}" data-f="enseignant" value="${esc(c.enseignant)}"></td>
+      <td><input class="cell ${!c.salle&&!ext?'miss':''}" data-f="salle" list="dlRooms" value="${esc(c.salle)}"></td>
+      <td><input class="cell ${!c.enseignant&&!ext?'miss':''}" data-f="enseignant" list="dlTeach" value="${esc(c.enseignant)}"></td>
       <td><input class="cell" data-f="emailEns" value="${esc(c.emailEns||'')}" placeholder="prenom.nom@um6p.ma"></td>
       <td>${c.count}</td>
       <td style="white-space:nowrap"><a class="btn small" style="min-height:34px;font-size:13px;padding:0 12px" href="/screen.html?id=${encodeURIComponent(c.id)}" target="_blank">QR</a> <button class="ghost small" data-d="${esc(c.id)}">Présences</button></td></tr>`;
@@ -322,9 +424,17 @@ $('weekTable').addEventListener('change',async e=>{
   const inp=e.target.closest('input.cell');if(!inp)return;const id=inp.closest('tr').dataset.id;
   const r=await post('admin/course',{id,[inp.dataset.f]:inp.value});
   if(!r.ok){alertBox(r.error);return;}
+  if(inp.dataset.f==='enseignant'){const t=teacherByName(inp.value),em=inp.closest('tr').querySelector('[data-f=emailEns]');if(t?.email&&em&&!em.value){em.value=t.email;const r2=await post('admin/course',{id,emailEns:t.email});if(r2.ok)Object.assign(r.course,r2.course);}}
   const i=week.findIndex(c=>c.id===id);week[i]={...week[i],...r.course};inp.classList.add('saved');inp.classList.remove('miss');setTimeout(()=>inp.classList.remove('saved'),1500);
 });
-$('weekTable').addEventListener('click',e=>{const b=e.target.closest('button[data-d],.ev');if(b)showDetail(b.dataset.d||b.dataset.id);});
+$('weekTable').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-d]');if(b)return showDetail(b.dataset.d);
+  const ev=e.target.closest('.ev');if(ev)return openEditor(week.find(c=>c.id===ev.dataset.id));
+  const col=e.target.closest('.col');if(!col)return;
+  const cal=col.closest('.cal'),s=+cal.dataset.s,px=+cal.dataset.px,y=e.clientY-col.getBoundingClientRect().top;
+  const m=Math.max(0,Math.round((s+y/px)/15)*15),hh=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
+  openEditor(null,{date:col.dataset.date,debut:hh(m),fin:hh(Math.min(m+120,23*60))});
+});
 $('weekDate').onchange=loadWeek;$('promoFilter').onchange=renderWeek;
 $('prevW').onclick=()=>{$('weekDate').value=addDays(mondayOf($('weekDate').value),-7);loadWeek();};
 $('nextW').onclick=()=>{$('weekDate').value=addDays(mondayOf($('weekDate').value),7);loadWeek();};
@@ -343,7 +453,7 @@ async function loadPresences(){
   $('pTable').innerHTML='<p class="muted">Chargement…</p>';$('pKpis').innerHTML='';
   const r=await get(`admin/report?promo=${encodeURIComponent(promo)}&monday=${monday}`);
   if(!r.ok){$('pTable').innerHTML=`<p class="err">${esc(r.error)}</p>`;return;}
-  rep=r;rep.courses=r.courses.filter(c=>!EXT.test(c.cours));renderPresences();
+  rep=r;rep.courses=r.courses.filter(c=>!EXT.test(c.cours)&&!c.cancelled&&c.status!=='draft');renderPresences();
 }
 function renderPresences(){
   const {courses,roster}=rep;rep.rows=[];
@@ -453,7 +563,7 @@ async function showDetail(id){
   $('manualCmp').hidden=!!r.roster;
   if(r.roster){
     const by=new Map(rows.map(x=>[x.email,x]));const seen=new Set();
-    table=r.roster.map(st=>{seen.add(st.email);const x=by.get(st.email);return {name:`${st.prenom} ${st.nom}`.trim(),email:st.email,at:x?.at,manual:x?.manual,status:x?'Présent':'Absent'};})
+    table=r.roster.map(st=>{seen.add(st.email);const x=by.get(st.email);return {name:`${st.prenom} ${st.nom}`.trim(),email:st.email,at:x?.at,manual:x?.manual,distance_m:x?.distance_m,status:x?'Présent':'Absent'};})
       .concat(rows.filter(x=>!seen.has(x.email)).map(x=>({...x,status:'Hors liste'})));
     table.sort((a,b)=>(a.status==='Absent')-(b.status==='Absent')||a.name.localeCompare(b.name));
   } else {table=rows.map(x=>({...x,status:'Présent'}));if(c)$('manualCmp').hidden=false;}
@@ -464,7 +574,7 @@ function render(){
   const p=table.filter(x=>x.status==='Présent').length,a=table.filter(x=>x.status==='Absent').length,h=table.filter(x=>x.status==='Hors liste').length;
   if(a||current?.isCourse&&table.length)$('dsum').textContent=`${p} présents · ${a} absents${h?` · ${h} hors liste`:''}${p+a?` · taux ${Math.round(p/(p+a)*100)} %`:''}`;
   else if(!$('dsum').textContent.startsWith('Aucune liste'))$('dsum').textContent=`${p} présents`;
-  $('rows').innerHTML=table.length?table.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td>${x.at?fmtT(x.at):'—'}</td><td><span class="badge ${x.status==='Absent'?'off':''}">${x.status.toUpperCase()}</span>${x.manual?' <span class="badge" style="background:#e5edf7;color:#2a5d9f">À LA MAIN</span>':current?.isCourse&&x.at&&new Date(x.at)-startOf(current)>15*60000?' <span class="badge" style="background:#fdf1e4;color:#c56a12">RETARD</span>':''}</td><td>${x.at?`<button class="danger small" data-rm="${esc(x.email)}">Retirer</button>`:x.status==='Absent'?`<button class="ghost small" data-mk="${esc(x.email)}" data-n="${esc(x.name)}">Marquer présent</button>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">Aucun pointage pour l’instant.</td></tr>';
+  $('rows').innerHTML=table.length?table.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td>${x.at?fmtT(x.at):'—'}${x.distance_m!=null?`<br><span class="pill">sur le campus · ${x.distance_m} m</span>`:''}</td><td><span class="badge ${x.status==='Absent'?'off':''}">${x.status.toUpperCase()}</span>${x.manual?' <span class="badge" style="background:#e5edf7;color:#2a5d9f">À LA MAIN</span>':current?.isCourse&&x.at&&new Date(x.at)-startOf(current)>15*60000?' <span class="badge" style="background:#fdf1e4;color:#c56a12">RETARD</span>':''}</td><td>${x.at?`<button class="danger small" data-rm="${esc(x.email)}">Retirer</button>`:x.status==='Absent'?`<button class="ghost small" data-mk="${esc(x.email)}" data-n="${esc(x.name)}">Marquer présent</button>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">Aucun pointage pour l’instant.</td></tr>';
 }
 $('rows').onclick=async e=>{const m=e.target.closest('button[data-mk]');if(m){m.disabled=true;const r=await post('admin/mark',{id:current.id,email:m.dataset.mk,name:m.dataset.n});if(!r.ok){$('dsum').textContent=r.error;return;}return showDetail(current.id);}
   const b=e.target.closest('button[data-rm]');if(!b)return;if(!confirm('Retirer ce pointage ?'))return;await post('admin/remove-checkin',{id:current.id,email:b.dataset.rm});showDetail(current.id);};
@@ -478,10 +588,13 @@ const SIGN0="Service de scolarité\nFaculté des Sciences Médicales (FMS) – U
 const TPL0={
  change:{subject:"Changement de séance : {{cours}} ({{promotion}}) – {{date}}",body:"Bonjour,\n\nLa séance ci-dessous a été modifiée.\n\n{{changements}}\n\nSéance mise à jour :\nCours : {{cours}}\nPromotion : {{promotion}}{{groupe}}\nDate : {{date}}\nHoraire : {{horaire}}\nSalle : {{salle}}\nEnseignant : {{enseignant}}\n\nMerci d’en tenir compte.\n\n{{signature}}"},
  absence:{subject:"Absence au cours {{cours}} du {{date}} : justificatif à envoyer",body:"Bonjour,\n\nVous avez été enregistré(e) absent(e) à la séance suivante :\n\nCours : {{cours}}\nPromotion : {{promotion}}{{groupe}}\nDate : {{date}}, {{horaire}}\nSalle : {{salle}}\n\nSi votre absence est justifiée, envoyez votre justificatif (certificat médical ou autre document) en réponse à ce message sous 48 heures. Sans justificatif, l’absence sera retenue.\n\nSi vous étiez présent(e) mais n’avez pas pu pointer, signalez-le dans le même délai.\n\n{{signature}}"},
+ publish:{subject:"Planning de la semaine du {{semaine}} – {{promotion}}",body:"Bonjour,\n\nVoici le planning de la semaine du {{semaine}} pour la promotion {{promotion}} :\n\n{{planning}}\n\nLe planning à jour reste consultable à tout moment ici : {{lien}}\nEn cas de changement, vous recevrez un email.\n\n{{signature}}"},
+ teacher:{subject:"Vos séances de la semaine du {{semaine}} – {{promotion}}",body:"Bonjour,\n\nVoici vos séances avec la promotion {{promotion}} pour la semaine du {{semaine}} :\n\n{{planning}}\n\nMerci de nous signaler au plus vite toute indisponibilité.\n\n{{signature}}"},
+ hours:{subject:"Heures enseignées du {{debut_periode}} au {{fin_periode}}",body:"Bonjour,\n\nVoici le récapitulatif des heures enseignées du {{debut_periode}} au {{fin_periode}} (séances du planning publié, non annulées) :\n\n{{tableau_heures}}\n\nTotal : {{total_heures}}\n\nLe détail séance par séance est dans le fichier Excel exporté depuis l’onglet KPIs scolarité.\n\n{{signature}}"},
  report:{subject:"Rapport de présence : {{promotion}} – {{cours}} – {{date}}",body:"Bonjour,\n\nVoici le rapport de présence de la séance suivante :\n\nCours : {{cours}}\nPromotion : {{promotion}}{{groupe}}\nDate : {{date}}, {{horaire}}\nSalle : {{salle}}\nEnseignant : {{enseignant}}\n\nInscrits : {{inscrits}}\nPrésents : {{presents}}\nAbsents : {{absents}}\nTaux de présence : {{taux}}\n\nÉtudiants absents :\n{{liste_absents}}\n\nArrivées en retard (plus de 15 min) :\n{{liste_retards}}\n\n{{signature}}"}};
-const TLBL={change:'Changement de séance',absence:'Justificatif d’absence',report:'Rapport à la scolarité'};
-const FLBL={salle:'Salle',enseignant:'Enseignant',emailEns:'Email enseignant',debut:'Début',fin:'Fin'};
-let settings=null,eWeek=[],rosterCache=null,ePrev=null;
+const TLBL={hours:'Heures enseignées (scolarité)',publish:'Planning publié',teacher:'Planning envoyé aux enseignants',change:'Changement de séance',absence:'Justificatif d’absence',report:'Rapport à la scolarité'};
+const FLBL={cours:'Cours',groupe:'Groupe',date:'Date',salle:'Salle',enseignant:'Enseignant',emailEns:'Email enseignant',debut:'Début',fin:'Fin',statut:'Séance'};
+let settings=null,eWeek=[],ePub={},eMonday='',rosterCache=null,ePrev=null;
 async function loadSettings(){if(settings)return settings;const r=await get('admin/settings');settings=r.ok?r.settings:{scolariteEmail:'',signature:SIGN0,templates:{}};
   $('sScol').value=settings.scolariteEmail||'';$('sSign').value=settings.signature||SIGN0;
   $('tplBox').innerHTML=Object.keys(TPL0).map(k=>{const t={...TPL0[k],...(settings.templates[k]||{})};return `<div style="margin-top:16px"><b style="color:var(--main)">${TLBL[k]}</b><label>Objet</label><input data-ts="${k}" value="${esc(t.subject)}"><label>Message</label><textarea data-tb="${k}" rows="10">${esc(t.body)}</textarea></div>`;}).join('');
@@ -492,22 +605,23 @@ const ended=c=>new Date(c.date+'T'+c.fin+':00')<=new Date();
 const lastChange=c=>(c.history||[]).map(h=>h.at).sort().pop();
 function mailItems(){
   const f=$('ePromo').value,showDone=$('eDone').checked,out=[];
-  for(const c of eWeek.filter(c=>(!f||c.promotion===f)&&!EXT.test(c.cours))){
+  for(const [p,info] of Object.entries(ePub))if(!f||p===f)out.push({type:'publish',promo:p,at:info.at,done:!!info.mailed,c:{date:eMonday,debut:'00:00'}});
+  for(const c of eWeek.filter(c=>(!f||c.promotion===f)&&!EXT.test(c.cours)&&c.status!=='draft')){
     const lc=lastChange(c),m=c.mails||{};
     if(lc)out.push({c,type:'change',done:m.change&&m.change>=lc,when:lc});
-    if(ended(c)&&c.expected){out.push({c,type:'report',done:!!m.report});if(c.expected-c.present>0)out.push({c,type:'absence',done:!!m.absence,n:c.expected-c.present});}
+    if(ended(c)&&c.expected&&!c.cancelled){out.push({c,type:'report',done:!!m.report});if(c.expected-c.present>0)out.push({c,type:'absence',done:!!m.absence,n:c.expected-c.present});}
   }
   return out.filter(x=>showDone||!x.done).sort((a,b)=>(a.c.date+a.c.debut).localeCompare(b.c.date+b.c.debut));
 }
 async function loadEmails(){
   await loadSettings();const monday=mondayOf($('eWeek').value||new Date().toISOString().slice(0,10));$('eWeek').value=monday;
-  $('eList').innerHTML='<p class="muted">Chargement…</p>';const r=await get('admin/week?monday='+monday);eWeek=r.ok?r.courses:[];renderEmails();}
+  $('eList').innerHTML='<p class="muted">Chargement…</p>';const r=await get('admin/week?monday='+monday);eWeek=r.ok?r.courses:[];ePub=r.ok?r.published||{}:{};eMonday=monday;renderEmails();}
 function renderEmails(){
   const items=mailItems();
   $('eList').innerHTML=items.length?items.map((x,i)=>`<div class="mail"><span class="t" style="color:${x.type==='change'?'#c56a12':x.type==='absence'?'var(--red)':'var(--main)'}">${TLBL[x.type]}</span>
-    <div><b>${esc(x.c.cours)}</b> · ${esc(x.c.promotion)}${x.c.groupe?' · '+esc(x.c.groupe):''}<br><span class="muted">${fmtD(x.c.date)} · ${x.c.debut}–${x.c.fin}${x.type==='absence'?` · ${x.n} étudiant(s) absent(s)`:''}${x.type==='report'?` · ${x.c.present}/${x.c.expected} présents`:''}${x.done?' · <span class="done">déjà envoyé</span>':''}</span></div>
+    <div>${x.type==='publish'?`<b>Planning de la semaine du ${fmtD(eMonday)}</b> · ${esc(x.promo)}<br><span class="muted">Publié le ${new Date(x.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · un email aux étudiants et un par enseignant${x.done?' · <span class="done">déjà envoyé</span>':''}</span></div>`:`<b>${esc(x.c.cours)}</b> · ${esc(x.c.promotion)}${x.c.groupe?' · '+esc(x.c.groupe):''}<br><span class="muted">${fmtD(x.c.date)} · ${x.c.debut}–${x.c.fin}${x.type==='absence'?` · ${x.n} étudiant(s) absent(s)`:''}${x.type==='report'?` · ${x.c.present}/${x.c.expected} présents`:''}${x.done?' · <span class="done">déjà envoyé</span>':''}</span></div>`}
     <div class="row"><button class="small" data-pv="${i}">Préparer l’email</button><button class="ghost small" data-mk="${i}">${x.done?'Marquer à envoyer':'Marquer comme envoyé'}</button></div></div>`).join('')
-    :'<p class="muted">Rien à préparer pour cette semaine. Les emails apparaissent ici quand une séance est modifiée (salle, horaire, enseignant) et après la fin de chaque cours.</p>';
+    :'<p class="muted">Rien à préparer pour cette semaine. Les emails apparaissent ici quand un planning est publié, quand une séance publiée est modifiée ou annulée, et après la fin de chaque cours.</p>';
   window.__eItems=items;
 }
 const fill=(t,v)=>t.replace(/\{\{(\w+)\}\}/g,(m,k)=>k in v?v[k]:m);
@@ -527,24 +641,45 @@ async function buildMail(x){
       liste_absents:abs.map(s=>`- ${s.nom} ${s.prenom} (${s.email})`).join('\n')||'Aucun',liste_retards:late.map(s=>`- ${s.nom} ${s.prenom} (${fmtT(by.get(s.email).at)})`).join('\n')||'Aucune'});
     if(x.type==='report')to=($('sScol').value||'').split(/[,;\s]+/).filter(Boolean);else bcc=abs.map(s=>s.email);
   }
-  const t=tpl(x.type);return {x,to,bcc,subject:fill(t.subject,v),body:fill(t.body,v)};
+  const t=tpl(x.type),warn=x.type==='report'&&!to.length?'<p class="err">Ajoutez l’email du gestionnaire de scolarité dans « Paramètres » ci-dessous.</p>':x.type==='change'&&!bcc.length?'<p class="err">Aucune liste d’étudiants pour cette promotion.</p>':'';
+  return {x,to,bcc,warn,subject:fill(t.subject,v),body:fill(t.body,v)};
+}
+const dayLbl=d=>{const s=new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});return s[0].toUpperCase()+s.slice(1);};
+function planText(list){const out=[];let cur='';for(const c of list){if(c.date!==cur){cur=c.date;out.push((out.length?'\n':'')+dayLbl(c.date));}
+  out.push(`  ${c.debut}–${c.fin}  ${c.cours}${c.groupe?' ('+c.groupe+')':''}${c.cancelled?' : ANNULÉ':''} · ${c.salle||'salle à préciser'}${c.enseignant?' · '+c.enseignant:''}`);}return out.join('\n')||'Aucun cours cette semaine.';}
+async function buildPublish(x){
+  const st=(await rosters())[x.promo]||[],cs=eWeek.filter(c=>c.promotion===x.promo&&c.status!=='draft').sort((a,b)=>(a.date+a.debut).localeCompare(b.date+b.debut));
+  const base={promotion:x.promo,semaine:fmtD(eMonday),lien:`${location.origin}/planning.html?promo=${encodeURIComponent(x.promo)}`,signature:$('sSign').value||SIGN0};
+  const t=tpl('publish'),v={...base,planning:planText(cs)};
+  const out=[{label:`Étudiants de ${x.promo} (${st.length})`,to:[],bcc:st.map(s=>s.email),warn:st.length?'':'<p class="err">Aucune liste d’étudiants pour cette promotion.</p>',subject:fill(t.subject,v),body:fill(t.body,v)}];
+  const byT={};for(const c of cs.filter(c=>c.enseignant&&!EXT.test(c.cours)))for(const n of c.enseignant.split(/\s*\/\s*/).filter(Boolean))(byT[n]=byT[n]||[]).push(c);
+  const tt=tpl('teacher');
+  for(const [n,list] of Object.entries(byT)){
+    const em=teacherByName(n)?.email||(c=>c&&!c.enseignant.includes('/')?c.emailEns:'')(list.find(c=>c.emailEns))||'';const vv={...base,enseignant:n,planning:planText(list)};
+    out.push({label:`Enseignant : ${n}`,to:em?[em]:[],bcc:[],warn:em?'':'<p class="err">Email inconnu : ajoutez cet enseignant dans « Salles et enseignants », ou saisissez l’adresse dans Outlook.</p>',subject:fill(tt.subject,vv),body:fill(tt.body,vv)});
+  }
+  return out;
+}
+function draftHTML(m,i){
+  const q=new URLSearchParams({to:m.to.join(';'),subject:m.subject,body:m.body});if(m.bcc.length)q.set('bcc',m.bcc.join(';'));
+  const href='https://outlook.office.com/mail/deeplink/compose?'+q.toString().replace(/\+/g,'%20');
+  return `<div class="pv">${m.label?`<b style="color:var(--main)">${esc(m.label)}</b>`:''}${m.warn||''}
+   <p class="muted" style="margin:10px 0 0"><b>À :</b> ${esc(m.to.join('; ')||'—')}<br><b>Cci (${m.bcc.length}) :</b> ${m.bcc.length?esc(m.bcc.slice(0,6).join('; '))+(m.bcc.length>6?' …':''):'—'}<br><b>Objet :</b> ${esc(m.subject)}</p><pre>${esc(m.body)}</pre>
+   <div class="row" style="margin-top:12px"><a class="btn small" href="${esc(href)}" target="_blank">Ouvrir le brouillon dans Outlook</a>${m.bcc.length?`<button class="ghost small" data-cpb="${i}">Copier les destinataires Cci</button>`:''}<button class="ghost small" data-cpm="${i}">Copier le message</button><span class="muted" data-msg="${i}"></span></div></div>`;
 }
 async function showMail(i){
-  const m=await buildMail(window.__eItems[i]);ePrev=m;
-  const warn=m.x.type==='report'&&!m.to.length?'<p class="err">Ajoutez l’email du gestionnaire de scolarité dans « Paramètres » ci-dessous.</p>':m.x.type==='change'&&!m.bcc.length?'<p class="err">Aucune liste d’étudiants pour cette promotion.</p>':'';
-  $('ePrev2').innerHTML=`<div class="pv"><div class="row" style="justify-content:space-between"><b style="color:var(--main)">${TLBL[m.x.type]} · brouillon</b><button class="ghost small" id="pvClose">Fermer</button></div>${warn}
-   <p class="muted" style="margin:10px 0 0"><b>À :</b> ${esc(m.to.join('; ')||'—')}<br><b>Cci (${m.bcc.length}) :</b> ${m.bcc.length?esc(m.bcc.slice(0,6).join('; '))+(m.bcc.length>6?' …':''):'—'}<br><b>Objet :</b> ${esc(m.subject)}</p><pre>${esc(m.body)}</pre>
-   <div class="row" style="margin-top:12px"><a class="btn small" id="pvOpen" target="_blank">Ouvrir le brouillon dans Outlook</a><button class="ghost small" id="pvCopyTo">Copier les destinataires Cci</button><button class="ghost small" id="pvCopy">Copier le message</button><span class="muted" id="pvMsg"></span></div>
-   <p class="muted" style="margin:8px 0 0">Le brouillon s’ouvre dans Outlook sans être envoyé. Vérifiez les destinataires avant de cliquer sur Envoyer, puis revenez cliquer sur « Marquer comme envoyé ».</p></div>`;
-  const q=new URLSearchParams({to:m.to.join(';'),subject:m.subject,body:m.body});if(m.bcc.length)q.set('bcc',m.bcc.join(';'));
-  $('pvOpen').href='https://outlook.office.com/mail/deeplink/compose?'+q.toString().replace(/\+/g,'%20');
+  const x=window.__eItems[i],ds=x.type==='publish'?await buildPublish(x):[await buildMail(x)];window.__drafts=ds;
+  $('ePrev2').innerHTML=`<div class="row" style="justify-content:space-between;margin-top:18px"><b style="color:var(--main)">${TLBL[x.type]} · ${ds.length>1?ds.length+' brouillons':'brouillon'}</b><button class="ghost small" id="pvClose">Fermer</button></div>`
+    +ds.map(draftHTML).join('')+'<p class="muted" style="margin:10px 0 0">Chaque brouillon s’ouvre dans Outlook sans être envoyé. Vérifiez les destinataires avant de cliquer sur Envoyer, puis revenez cliquer sur « Marquer comme envoyé ».</p>';
   $('pvClose').onclick=()=>{$('ePrev2').innerHTML='';};
-  const cp=async(t,msg)=>{try{await navigator.clipboard.writeText(t);$('pvMsg').textContent=msg;}catch(e){$('pvMsg').textContent='Copie impossible : sélectionnez le texte à la main.';}};
-  $('pvCopyTo').onclick=()=>cp(m.bcc.join('; '),'Destinataires copiés.');$('pvCopy').onclick=()=>cp(`${m.subject}\n\n${m.body}`,'Message copié.');
   $('ePrev2').scrollIntoView({behavior:'smooth'});
 }
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-cpb],[data-cpm]');if(!b)return;
+  const i=+(b.dataset.cpb??b.dataset.cpm),m=window.__drafts[i],t=b.dataset.cpb!=null?m.bcc.join('; '):`${m.subject}\n\n${m.body}`,msg=document.querySelector(`[data-msg="${i}"]`);
+  try{await navigator.clipboard.writeText(t);msg.textContent='Copié.';}catch(err){msg.textContent='Copie impossible : sélectionnez le texte à la main.';}});
 $('eList').addEventListener('click',async e=>{const p=e.target.closest('button[data-pv]');if(p)return showMail(+p.dataset.pv);
   const k=e.target.closest('button[data-mk]');if(!k)return;const x=window.__eItems[+k.dataset.mk];k.disabled=true;
+  if(x.type==='publish'){const r=await post('admin/publish-mailed',{promotion:x.promo,monday:eMonday,undo:x.done});if(r.ok){ePub=r.published;renderEmails();}return;}
   const r=await post('admin/mailmark',{id:x.c.id,type:x.type,undo:x.done});if(r.ok){x.c.mails=r.mails;renderEmails();}});
 $('ePromo').onchange=renderEmails;$('eDone').onchange=renderEmails;$('eWeek').onchange=loadEmails;
 $('ePrev').onclick=()=>{$('eWeek').value=addDays(mondayOf($('eWeek').value),-7);loadEmails();};
@@ -566,6 +701,19 @@ $('kPresets').addEventListener('click',e=>{const b=e.target.closest('button[data
 $('kGo').onclick=()=>{document.querySelectorAll('#kPresets button').forEach(x=>x.classList.remove('on'));loadKpis();};
 $('kThr').onchange=()=>kData&&renderKpis();
 const pct=(a,b)=>b?Math.round(a/b*100):0;
+const hrs=m=>{const h=Math.floor(m/60),mm=m%60;return `${h} h${mm?String(mm).padStart(2,'0'):''}`;};
+function hoursRows(){const by={};
+  for(const x of kData?kScope().teaching:[])for(const n of x.enseignant.split(/\s*\/\s*/).filter(Boolean)){
+    const t=teacherByName(n),key=t?t.nom:n,o=by[key]=by[key]||{nom:key,email:t?.email||'',n:0,min:0,ok:0,minOk:0,promos:new Set()};
+    o.n++;o.min+=x.minutes;o.promos.add(x.promotion);if(x.pointages){o.ok++;o.minOk+=x.minutes;}}
+  return Object.values(by).sort((a,b)=>b.min-a.min);}
+$('kHoursMail').onclick=async()=>{if(!kData)return;await loadSettings();
+  const H=hoursRows(),t=tpl('hours');
+  const v={debut_periode:fmtD(kData.from),fin_periode:fmtD(kData.to),total_heures:hrs(H.reduce((a,x)=>a+x.min,0)),signature:$('sSign').value||SIGN0,
+    tableau_heures:H.map(x=>`- ${x.nom} : ${hrs(x.min)} (${x.n} séance${x.n>1?'s':''}, dont ${x.ok} avec pointage) · ${[...x.promos].join(', ')}`).join('\n')||'Aucune séance sur cette période.'};
+  const to=(settings.scolariteEmail||'').split(/[,;\s]+/).filter(Boolean);
+  const m={label:'',to,bcc:[],warn:to.length?'':'<p class="err">Ajoutez l’email du gestionnaire de scolarité dans l’onglet Emails, rubrique « Paramètres ».</p>',subject:fill(t.subject,v),body:fill(t.body,v)};
+  window.__drafts=[m];$('kMail').innerHTML=draftHTML(m,0)+'<p class="muted" style="margin:8px 0 0">Le brouillon s’ouvre dans Outlook sans être envoyé. Pensez à joindre l’export Excel si besoin.</p>';};
 const barH=r=>`<div class="bar"><i class="${r<70?'vlo':r<85?'lo':''}" style="width:${r}%"></i></div>`;
 async function loadKpis(){
   $('kSum').innerHTML='<p class="muted" style="margin:0">Calcul en cours…</p>';
@@ -573,28 +721,176 @@ async function loadKpis(){
   if(!r.ok){$('kSum').innerHTML=`<p class="err" style="margin:0">${esc(r.error)}</p>`;return;}
   kData=r;renderKpis();
 }
+let kPromo='';
+function renderKChips(){const f=kPromo;$('kChips').innerHTML=`<div class="chips"><span class="lbl">Vue</span><button class="chip ${f?'':'on'}" data-kp="">Toutes les promotions</button></div>`+GROUPS.map(([g,ps])=>`<div class="chips"><span class="lbl">${g}</span>${ps.map(p=>`<button class="chip ${p===f?'on':''}" data-kp="${p}">${p.replace(g+' ','Année ')}</button>`).join('')}</div>`).join('');}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-kp]');if(!b||!kData)return;kPromo=b.dataset.kp;renderKpis();$('kTitle').scrollIntoView({behavior:'smooth',block:'start'});});
+function kScope(){const f=kPromo,keep=x=>!f||x.promotion===f;return {sessions:kData.sessions.filter(keep),students:kData.students.filter(keep),teaching:(kData.teaching||[]).filter(keep),promos:kData.promos};}
 function renderKpis(){
-  const {sessions,students,promos}=kData;const E=sessions.reduce((s,x)=>s+x.expected,0),P=sessions.reduce((s,x)=>s+x.present,0);
+  renderKChips();$('kTitle').textContent=kPromo?`Tableau de bord · ${kPromo}`:'Tableau de bord global · toutes les promotions';$('kPromoCard').hidden=!!kPromo;
+  const {sessions,students,promos}=kScope();const E=sessions.reduce((s,x)=>s+x.expected,0),P=sessions.reduce((s,x)=>s+x.present,0);
   const thr=+$('kThr').value||0,risk=students.filter(s=>s.absences/s.seances*100>=thr);
   const k=(v,l)=>`<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`;
   $('kSum').innerHTML=sessions.length?`<div class="kpis">${k(pct(P,E)+' %','taux de présence global')}${k(sessions.length,'séances passées')}${k(E-P,'absences au total')}${k(risk.length,`étudiants à ${thr} % d’absences ou plus`)}</div>`
     :`<p class="muted" style="margin:0">Aucune séance passée sur cette période pour les promotions qui ont une liste d’étudiants${promos.length?'':' (aucune liste enregistrée pour l’instant)'}.</p>`;
   const byP={};sessions.forEach(x=>{const o=byP[x.promotion]=byP[x.promotion]||{n:0,e:0,p:0};o.n++;o.e+=x.expected;o.p+=x.present;});
   const rowsP=PROMOS.filter(p=>byP[p]).map(p=>({name:p,n:byP[p].n,e:byP[p].e,pr:byP[p].p,r:pct(byP[p].p,byP[p].e)}));
-  $('kPromo').innerHTML=`<thead><tr><th>Promotion</th><th>Séances</th><th>Présences attendues</th><th>Présents</th><th>Absents</th><th>Taux</th><th></th></tr></thead><tbody>${rowsP.map(x=>`<tr><td><b>${x.name}</b></td><td>${x.n}</td><td>${x.e}</td><td>${x.pr}</td><td>${x.e-x.pr}</td><td><b>${x.r} %</b></td><td style="width:30%">${barH(x.r)}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">—</td></tr>'}</tbody>`;
+  const byM={};sessions.forEach(x=>{const k=matKey(x.cours),o=byM[k]=byM[k]||{name:String(x.cours).split(/\s+[–-]\s+/)[0],n:0,e:0,p:0,promos:new Set()};o.n++;o.e+=x.expected;o.p+=x.present;o.promos.add(x.promotion);});
+  const rowsM=Object.values(byM).map(x=>({...x,r:pct(x.p,x.e)})).sort((a,b)=>a.r-b.r);
+  $('kMat').innerHTML=`<thead><tr><th>Matière</th>${kPromo?'':'<th>Promotions</th>'}<th>Séances</th><th>Présents</th><th>Absents</th><th>Taux</th><th></th></tr></thead><tbody>${rowsM.map(x=>`<tr><td><span class="sw" style="display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px;background:${colorOf(x.name)}"></span><b>${esc(x.name)}</b></td>${kPromo?'':`<td>${esc([...x.promos].join(', '))}</td>`}<td>${x.n}</td><td>${x.p}</td><td>${x.e-x.p}</td><td><b>${x.r} %</b></td><td style="width:26%">${barH(x.r)}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">—</td></tr>'}</tbody>`;
+  $('kPromo').innerHTML=`<thead><tr><th>Promotion</th><th>Séances</th><th>Présences attendues</th><th>Présents</th><th>Absents</th><th>Taux</th><th></th></tr></thead><tbody>${rowsP.map(x=>`<tr data-kp="${x.name}" style="cursor:pointer" title="Voir ${x.name} seule"><td><b style="color:var(--main);text-decoration:underline">${x.name}</b></td><td>${x.n}</td><td>${x.e}</td><td>${x.pr}</td><td>${x.e-x.pr}</td><td><b>${x.r} %</b></td><td style="width:30%">${barH(x.r)}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">—</td></tr>'}</tbody>`;
   const byW={};sessions.forEach(x=>{const w=mondayOf(x.date),o=byW[w]=byW[w]||{e:0,p:0,n:0};o.n++;o.e+=x.expected;o.p+=x.present;});
   $('kWeeks').innerHTML=`<thead><tr><th>Semaine du</th><th>Séances</th><th>Taux</th><th></th></tr></thead><tbody>${Object.keys(byW).sort().map(w=>{const o=byW[w],r=pct(o.p,o.e);return `<tr><td>${fmtD(w)}</td><td>${o.n}</td><td><b>${r} %</b></td><td style="width:50%">${barH(r)}</td></tr>`;}).join('')||'<tr><td colspan="4" class="muted">—</td></tr>'}</tbody>`;
   const low=[...sessions].sort((a,b)=>a.present/a.expected-b.present/b.expected).slice(0,10);
   $('kLow').innerHTML=`<thead><tr><th>Date</th><th>Promotion</th><th>Cours</th><th>Enseignant</th><th>Présents</th><th>Taux</th></tr></thead><tbody>${low.map(x=>`<tr><td>${fmtD(x.date)} ${x.debut}</td><td>${esc(x.promotion)}${x.groupe?' · '+esc(x.groupe):''}</td><td>${esc(x.cours)}</td><td>${esc(x.enseignant||'')}</td><td>${x.present}/${x.expected}</td><td><b>${pct(x.present,x.expected)} %</b></td></tr>`).join('')||'<tr><td colspan="6" class="muted">—</td></tr>'}</tbody>`;
   $('kStud').innerHTML=`<thead><tr><th>Étudiant</th><th>Promotion</th><th>Email</th><th>Séances</th><th>Absences</th><th>Taux d’absence</th></tr></thead><tbody>${risk.map(s=>`<tr><td><b>${esc(s.nom)}</b> ${esc(s.prenom)}</td><td>${esc(s.promotion)}</td><td>${esc(s.email)}</td><td>${s.seances}</td><td>${s.absences}</td><td><b class="${s.absences/s.seances>=.3?'c-a':''}" style="cursor:default">${pct(s.absences,s.seances)} %</b></td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucun étudiant au-dessus du seuil.</td></tr>'}</tbody>`;
+  const H=hoursRows(),tm=H.reduce((a,x)=>a+x.min,0),tok=H.reduce((a,x)=>a+x.minOk,0);
+  $('kHours').innerHTML=`<thead><tr><th>Enseignant</th><th>Email</th><th>Promotions</th><th>Séances</th><th>Heures prévues</th><th>Séances avec pointage</th><th>Heures avec pointage</th></tr></thead><tbody>${H.map(x=>`<tr><td><b>${esc(x.nom)}</b></td><td>${esc(x.email)||'<span class="pill">inconnu</span>'}</td><td>${esc([...x.promos].join(', '))}</td><td>${x.n}</td><td><b>${hrs(x.min)}</b></td><td>${x.ok}</td><td>${hrs(x.minOk)}</td></tr>`).join('')}${H.length?`<tr><th>Total</th><td></td><td></td><td>${H.reduce((a,x)=>a+x.n,0)}</td><td><b>${hrs(tm)}</b></td><td>${H.reduce((a,x)=>a+x.ok,0)}</td><td>${hrs(tok)}</td></tr>`:'<tr><td colspan="7" class="muted">Aucune séance sur cette période.</td></tr>'}</tbody>`;
+  $('kMail').innerHTML='';
 }
-$('kExport').onclick=()=>{if(!kData)return;const ws=[];
+$('kExport').onclick=()=>{if(!kData)return;const ws=[],K=kScope();
   const wb=XLSX.utils.book_new(),add=(n,h,d)=>{const s=XLSX.utils.aoa_to_sheet([h,...d]);s['!cols']=h.map(x=>({wch:Math.max(12,x.length+4)}));XLSX.utils.book_append_sheet(wb,s,n);};
-  const byP={};kData.sessions.forEach(x=>{const o=byP[x.promotion]=byP[x.promotion]||{n:0,e:0,p:0};o.n++;o.e+=x.expected;o.p+=x.present;});
+  const byP={};K.sessions.forEach(x=>{const o=byP[x.promotion]=byP[x.promotion]||{n:0,e:0,p:0};o.n++;o.e+=x.expected;o.p+=x.present;});
   add('Par promotion',['Promotion','Séances','Présences attendues','Présents','Absents','Taux (%)'],PROMOS.filter(p=>byP[p]).map(p=>[p,byP[p].n,byP[p].e,byP[p].p,byP[p].e-byP[p].p,pct(byP[p].p,byP[p].e)]));
-  add('Séances',['Date','Début','Fin','Promotion','Groupe','Cours','Enseignant','Inscrits','Présents','Absents','Taux (%)'],kData.sessions.map(x=>[x.date,x.debut,x.fin,x.promotion,x.groupe||'',x.cours,x.enseignant||'',x.expected,x.present,x.expected-x.present,pct(x.present,x.expected)]));
-  add('Étudiants',['Nom','Prénom','Email','Promotion','Séances','Absences','Taux d’absence (%)'],kData.students.map(s=>[s.nom,s.prenom,s.email,s.promotion,s.seances,s.absences,pct(s.absences,s.seances)]));
-  XLSX.writeFile(wb,`KPIs présence FMS ${kData.from} au ${kData.to}.xlsx`);};
+  add('Séances',['Date','Début','Fin','Promotion','Groupe','Cours','Enseignant','Inscrits','Présents','Absents','Taux (%)'],K.sessions.map(x=>[x.date,x.debut,x.fin,x.promotion,x.groupe||'',x.cours,x.enseignant||'',x.expected,x.present,x.expected-x.present,pct(x.present,x.expected)]));
+  const HH=hoursRows();add('Heures enseignants',['Enseignant','Email','Promotions','Séances','Heures prévues','Séances avec pointage','Heures avec pointage'],HH.map(x=>[x.nom,x.email,[...x.promos].join(', '),x.n,+(x.min/60).toFixed(2),x.ok,+(x.minOk/60).toFixed(2)]));
+  add('Séances enseignants',['Date','Début','Fin','Durée (h)','Enseignant','Promotion','Groupe','Cours','Salle','Pointages étudiants'],K.teaching.map(x=>[x.date,x.debut,x.fin,+(x.minutes/60).toFixed(2),x.enseignant,x.promotion,x.groupe||'',x.cours,x.salle||'',x.pointages]));
+  add('Étudiants',['Nom','Prénom','Email','Promotion','Séances','Absences','Taux d’absence (%)'],K.students.map(s=>[s.nom,s.prenom,s.email,s.promotion,s.seances,s.absences,pct(s.absences,s.seances)]));
+  XLSX.writeFile(wb,`KPIs présence FMS${kPromo?' '+kPromo:''} ${kData.from} au ${kData.to}.xlsx`);};
+
+// ---------- SAISIE DU PLANNING SUR LA PLATEFORME ----------
+const normTxt=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+// Retrouve l'enseignant même si le planning écrit « PR MOUTAOUFIK » ou « Dr El Bairi »
+const TITLES=/^(pr|prof|professeur|professor|dr|docteur|mr|mme|mlle|m)\.?$/;
+const tokens=n=>normTxt(n).replace(/[.,]/g,' ').split(/[\s-]+/).filter(w=>w&&!TITLES.test(w));
+function teacherByName(n){
+  if(!n)return null;const exact=refs.teachers.find(t=>normTxt(t.nom)===normTxt(n));if(exact)return exact;
+  const tk=tokens(n);if(!tk.length)return null;
+  const hits=refs.teachers.filter(t=>{const tt=tokens(t.nom),joined=tt.join('');return tk.every(w=>tt.includes(w))||joined.includes(tk.join(''));});
+  return hits.length===1?hits[0]:null;
+}
+const PAL=['#2e7d32','#1565c0','#6a1b9a','#c62828','#ef6c00','#00838f','#ad1457','#558b2f','#4527a0','#795548','#b8860b','#37474f'];
+const matKey=c=>normTxt(String(c).split(/\s+[–-]\s+/)[0]);
+function colorOf(c){const k=matKey(c);if(refs.colors&&refs.colors[k])return refs.colors[k];let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return PAL[h%PAL.length];}
+function legendHTML(list){const seen=new Map();list.filter(c=>!EXT.test(c.cours)).forEach(c=>{const k=matKey(c.cours);if(!seen.has(k))seen.set(k,String(c.cours).split(/\s+[–-]\s+/)[0]);});
+  return seen.size?`<div class="legend"><span class="muted">Couleur par matière (cliquez sur une couleur pour la changer) :</span>${[...seen].map(([k,n])=>`<label title="Changer la couleur de ${esc(n)}"><input type="color" data-mat="${esc(k)}" value="${colorOf(n)}"><span class="sw" style="background:${colorOf(n)}"></span>${esc(n)}</label>`).join('')}</div>`:'';}
+async function setColor(key,color){const r=await post('admin/color',{matiere:key,color});if(r.ok){refs.colors=r.colors;renderWeek();}else alertBox(r.error);}
+$('weekTable').addEventListener('change',e=>{const i=e.target.closest('input[data-mat]');if(i)setColor(i.dataset.mat,i.value);});
+async function loadRefs(fillForm){
+  const r=await get('admin/refs');if(r.ok){refs={rooms:r.rooms||[],teachers:r.teachers||[],colors:r.colors||{}};if(week.length)renderWeek();}
+  $('dlRooms').innerHTML=refs.rooms.map(x=>`<option value="${esc(x)}">`).join('');
+  $('dlTeach').innerHTML=refs.teachers.map(t=>`<option value="${esc(t.nom)}">${esc(t.email||'')}</option>`).join('');
+  if(fillForm){$('rRooms').value=refs.rooms.join('\n');$('rTeach').value=refs.teachers.map(t=>t.email?`${t.nom} ; ${t.email}`:t.nom).join('\n');
+    $('rMsg').textContent=`${refs.rooms.length} salles · ${refs.teachers.length} enseignants enregistrés.`;}
+}
+$('rSave').onclick=async()=>{
+  const rooms=$('rRooms').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const raw=$('rTeach').value;let teachers=[];
+  if(/<[^<>@\s]+@[^<>\s]+>/.test(raw)){ // format Outlook : "Prénom NOM" <email>; ...
+    const re=/"?([^"<>;\n]*?)"?\s*<\s*([^<>\s;]+@[^<>\s;]+)\s*>/g;let m;while((m=re.exec(raw)))teachers.push({nom:m[1].replace(/([a-z])([A-Z]{2,})/g,'$1 $2').replace(/\s+/g,' ').trim(),email:m[2].toLowerCase()});
+  } else teachers=raw.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const em=(l.match(/[^\s;,\t<>]+@[^\s;,\t<>]+/)||[''])[0];return {nom:l.replace(em,'').replace(/[;\t<>,]+/g,' ').replace(/\s+/g,' ').trim(),email:em.toLowerCase()};});
+  teachers=teachers.filter(t=>t.nom);
+  const r=await post('admin/refs',{rooms,teachers});if(!r.ok){$('rMsg').textContent=r.error;return;}
+  await loadRefs(true);$('rMsg').textContent=`Enregistré : ${refs.rooms.length} salles et ${refs.teachers.length} enseignants.`;
+};
+function renderPubBar(f,list,monday){
+  if(!f){$('pubBar').innerHTML='';return;}
+  const drafts=list.filter(c=>c.status==='draft'),pub=pubInfo[f];
+  const when=pub?new Date(pub.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  $('pubBar').innerHTML=`<button class="small" data-pb="add">+ Ajouter un cours</button><button class="ghost small" data-pb="copy">Copier la semaine précédente</button>`
+   +(drafts.length?`<button class="small pubBtn" data-pb="pub">Publier le planning (${drafts.length} cours en brouillon)</button>`:'')
+   +`<span class="muted">${drafts.length?'Brouillon : les étudiants ne voient pas encore ces cours. ':''}${pub?`Dernière publication le ${when}${pub.mailed?' · emails envoyés.':` · <a href="#" data-pb="mail">préparer les emails aux étudiants et aux enseignants</a>`}`:''}</span>`
+   +`<a class="muted" style="margin-left:auto" target="_blank" href="/planning.html?promo=${encodeURIComponent(f)}&semaine=${monday}">Voir le planning côté étudiants ↗</a>`;
+}
+$('pubBar').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-pb]');if(!b)return;e.preventDefault();
+  const f=$('promoFilter').value,monday=$('weekDate').value,k=b.dataset.pb;
+  if(k==='add')return openEditor(null,{date:monday});
+  if(k==='copy'){if(!confirm(`Copier en brouillon les cours de ${f} de la semaine du ${fmtD(addDays(monday,-7))} vers cette semaine ?`))return;
+    const r=await post('admin/copy-week',{promotion:f,from:addDays(monday,-7),to:monday});if(!r.ok)return alertBox(r.error);return loadWeek();}
+  if(k==='pub'){const n=week.filter(c=>c.promotion===f&&c.status==='draft').length;
+    if(!confirm(`Publier ${n} cours pour ${f} (semaine du ${fmtD(monday)}) ?\n\nIls deviennent visibles sur le planning des étudiants. Aucun email n’est envoyé : vous préparerez les brouillons ensuite.`))return;
+    const r=await post('admin/publish',{promotion:f,monday});if(!r.ok)return alertBox(r.error);await loadWeek();return;}
+  if(k==='mail'){$('eWeek').value=monday;$('ePromo').value=f;document.querySelector('.tabs button[data-tab=emails]').click();}
+});
+let edCur=null;
+function openEditor(c,preset={}){
+  edCur=c||null;
+  const v=c||{promotion:$('promoFilter').value||PROMOS[0],date:preset.date||$('weekDate').value,debut:preset.debut||'08:30',fin:preset.fin||'10:30',cours:'',groupe:'',salle:'',enseignant:'',emailEns:''};
+  $('edTitle').textContent=c?'Modifier le cours':'Nouveau cours';
+  $('edStatus').innerHTML=!c?'Le cours est créé en brouillon : les étudiants le verront quand vous publierez le planning de la semaine.'
+    :c.cancelled?'<span class="badge off">ANNULÉ</span> Séance annulée.'
+    :c.status==='draft'?'<span class="badge" style="background:#fdf1e4;color:#c56a12">BROUILLON</span> Pas encore visible par les étudiants.'
+    :'<span class="badge">PUBLIÉ</span> Toute modification fera apparaître un email à préparer pour les étudiants et l’enseignant.';
+  $('edPromo').value=v.promotion;$('edPromo').disabled=!!c;
+  $('edCours').value=v.cours||'';$('edDate').value=v.date;$('edGroupe').value=v.groupe||'';$('edDebut').value=v.debut;$('edFin').value=v.fin;
+  $('edSalle').value=v.salle||'';$('edEns').value=v.enseignant||'';$('edEmail').value=v.emailEns||'';$('edColor').value=colorOf(v.cours||'');$('edColor').dataset.touched='';
+  $('edDel').hidden=!c;$('edDel').textContent=!c?'':c.status==='draft'?'Supprimer le brouillon':c.cancelled?'Rétablir la séance':'Annuler la séance';
+  $('edDel').className=c&&c.cancelled?'ghost':'danger';
+  $('edAtt').hidden=!c||c.status==='draft';
+  $('edErr').textContent='';$('edWarn').innerHTML='';
+  $('dlCours').innerHTML=[...new Set(week.filter(x=>x.promotion===v.promotion).map(x=>x.cours))].map(x=>`<option value="${esc(x)}">`).join('');
+  $('editor').hidden=false;setTimeout(()=>(c?$('edSalle'):$('edCours')).focus(),50);
+}
+$('edClose').onclick=()=>{$('editor').hidden=true;};
+$('edColor').addEventListener('input',()=>{$('edColor').dataset.touched='1';});
+$('edCours').addEventListener('change',()=>{if(!$('edColor').dataset.touched)$('edColor').value=colorOf($('edCours').value);});
+$('edEns').addEventListener('change',()=>{const t=teacherByName($('edEns').value);if(t?.email)$('edEmail').value=t.email;});
+$('edForm').onsubmit=async e=>{
+  e.preventDefault();$('edErr').textContent='';$('edWarn').innerHTML='';
+  const body={cours:$('edCours').value.trim(),groupe:$('edGroupe').value.trim(),date:$('edDate').value,debut:$('edDebut').value,fin:$('edFin').value,salle:$('edSalle').value.trim(),enseignant:$('edEns').value.trim(),emailEns:$('edEmail').value.trim()};
+  if(!body.cours)return $('edErr').textContent='Indiquez le nom du cours.';
+  if(!body.date||!body.debut||!body.fin||body.debut>=body.fin)return $('edErr').textContent='Vérifiez la date et l’horaire (la fin doit suivre le début).';
+  $('edSave').disabled=true;
+  const r=edCur?await post('admin/course',{id:edCur.id,...body}):await post('admin/course-create',{promotion:$('edPromo').value,...body});
+  $('edSave').disabled=false;
+  if(!r.ok)return $('edErr').textContent=r.error;
+  if($('edColor').dataset.touched&&$('edColor').value!==colorOf(body.cours)){const rc=await post('admin/color',{matiere:matKey(body.cours),color:$('edColor').value});if(rc.ok)refs.colors=rc.colors;}
+  await loadWeek();
+  if(r.warnings?.length){edCur=week.find(c=>c.id===r.course.id)||r.course;openEditor(edCur);
+    $('edWarn').innerHTML=`<div class="pv" style="background:#fdf1e4;margin-top:12px"><b style="color:#c56a12">Enregistré, mais à vérifier :</b><br>${r.warnings.map(esc).join('<br>')}</div>`;}
+  else $('editor').hidden=true;
+};
+$('edDel').onclick=async()=>{
+  const c=edCur;if(!c)return;
+  const msg=c.status==='draft'?`Supprimer le brouillon « ${c.cours} » ?`:c.cancelled?`Rétablir la séance « ${c.cours} » ?`:`Annuler la séance « ${c.cours} » du ${fmtD(c.date)} ?\n\nElle restera affichée comme annulée et un email d’annulation sera à préparer dans l’onglet Emails.`;
+  if(!confirm(msg))return;
+  const r=await post('admin/course-delete',{id:c.id,restore:!!c.cancelled});if(!r.ok)return $('edErr').textContent=r.error;
+  $('editor').hidden=true;loadWeek();
+};
+$('edAtt').onclick=()=>{$('editor').hidden=true;showDetail(edCur.id);};
+
+// ---------- ACCÈS (administrateur principal) ----------
+let users=[],uEdit=null;
+const ROLE={responsable:'Responsable de promotion(s)',admin:'Administrateur'};
+function renderUPromos(sel=[]){$('uPromos').innerHTML=GROUPS.map(([g,ps])=>`<div class="chips"><span class="lbl">${g}</span>${ps.map(p=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:0 10px 0 0;font-weight:500"><input type="checkbox" value="${p}" ${sel.includes(p)?'checked':''} style="width:auto">${p.replace(g+' ','Année ')}</label>`).join('')}</div>`).join('');}
+async function loadUsers(){const r=await get('admin/users');if(!r.ok){$('uList').innerHTML=`<tr><td class="err">${esc(r.error)}</td></tr>`;return;}users=r.users;renderUsers();if(!uEdit)renderUPromos();}
+function renderUsers(){
+  $('uList').innerHTML=`<thead><tr><th>Nom</th><th>Email</th><th>Rôle</th><th>Promotions</th><th>Statut</th><th></th></tr></thead><tbody>${users.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${ROLE[u.role]}</td><td>${u.role==='admin'?'Toutes':esc(u.promos.join(', '))}</td><td><span class="badge ${u.disabled?'off':''}">${u.disabled?'DÉSACTIVÉ':'ACTIF'}</span></td>
+    <td class="row" style="justify-content:flex-end"><button class="ghost small" data-ue="${u.id}">Modifier</button><button class="ghost small" data-uc="${u.id}">Nouveau code</button><button class="ghost small" data-ud="${u.id}">${u.disabled?'Réactiver':'Désactiver'}</button><button class="danger small" data-ux="${u.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucun accès créé pour l’instant : vous êtes le seul à pouvoir vous connecter.</td></tr>'}</tbody>`;}
+function showCode(u,code){
+  const link=`${location.origin}/admin.html`;
+  const m={label:'',to:u.email?[u.email]:[],bcc:[],warn:'',subject:'Votre accès à la plateforme Planning et pointage FMS',
+    body:`Bonjour ${u.name},\n\nVous avez désormais accès à la plateforme Planning et pointage de la FMS${u.role==='admin'?' pour toutes les promotions':` pour : ${u.promos.join(', ')}`}.\n\nAdresse : ${link}\nVotre code d’accès personnel : ${code}\n\nCe code est personnel : merci de ne pas le partager.\n\n${$('sSign')?.value||SIGN0}`};
+  window.__drafts=[m];
+  $('uCode').innerHTML=`<div class="pv" style="background:#e6f4ea"><b style="color:var(--main)">Code d’accès de ${esc(u.name)} : <span style="font-size:20px;letter-spacing:1px">${esc(code)}</span></b><p class="muted" style="margin:6px 0 0">Notez-le ou transmettez-le maintenant : il ne sera plus affiché. En cas de perte, cliquez sur « Nouveau code ».</p></div>`+draftHTML(m,0);
+}
+$('uRole').onchange=()=>{$('uPromoBox').hidden=$('uRole').value==='admin';};
+$('uSave').onclick=async()=>{
+  const body={name:$('uName').value.trim(),email:$('uEmail').value.trim(),role:$('uRole').value,promos:[...document.querySelectorAll('#uPromos input:checked')].map(x=>x.value)};
+  const r=uEdit?await post('admin/users-update',{id:uEdit,...body}):await post('admin/users',body);
+  if(!r.ok){$('uMsg').textContent=r.error;return;}
+  users=r.users;renderUsers();$('uMsg').textContent=uEdit?'Accès modifié.':'Accès créé.';
+  if(r.code)showCode(users[users.length-1],r.code);
+  uEdit=null;$('uTitle').textContent='Ajouter une personne';$('uSave').textContent='Créer l’accès';$('uCancel').hidden=true;$('uName').value='';$('uEmail').value='';renderUPromos();
+};
+$('uCancel').onclick=()=>{uEdit=null;$('uTitle').textContent='Ajouter une personne';$('uSave').textContent='Créer l’accès';$('uCancel').hidden=true;$('uName').value='';$('uEmail').value='';renderUPromos();};
+$('uList').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const id=b.dataset.ue||b.dataset.uc||b.dataset.ud||b.dataset.ux,u=users.find(x=>x.id===id);if(!u)return;
+  if(b.dataset.ue){uEdit=id;$('uTitle').textContent=`Modifier l’accès de ${u.name}`;$('uSave').textContent='Enregistrer';$('uCancel').hidden=false;$('uName').value=u.name;$('uEmail').value=u.email;$('uRole').value=u.role;$('uPromoBox').hidden=u.role==='admin';renderUPromos(u.promos);$('uTitle').scrollIntoView({behavior:'smooth'});return;}
+  if(b.dataset.uc){if(!confirm(`Créer un nouveau code pour ${u.name} ? L’ancien code ne fonctionnera plus.`))return;const r=await post('admin/users-update',{id,resetCode:true});if(r.ok){users=r.users;renderUsers();showCode(u,r.code);}return;}
+  if(b.dataset.ud){const r=await post('admin/users-update',{id,disabled:!u.disabled});if(r.ok){users=r.users;renderUsers();}return;}
+  if(b.dataset.ux){if(!confirm(`Supprimer l’accès de ${u.name} ?`))return;const r=await post('admin/users-delete',{id});if(r.ok){users=r.users;renderUsers();}}
+});
 
 start();
 }

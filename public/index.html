@@ -6,7 +6,15 @@
 <title>Pointage de présence – FMS UM6P</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
-<style>.wrap{max-width:560px}</style>
+<style>.wrap{max-width:560px}
+.facts{display:grid;gap:10px;margin:16px 0 4px}
+.fact{display:flex;gap:12px;align-items:flex-start;background:var(--cream);border-radius:14px;padding:12px 14px}
+.fact .ic{font-size:20px;line-height:1.2}
+.fact b{display:block;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.fact span{font-weight:600;color:var(--ink)}
+.fact.ok{background:#e6f4ea}.fact.ok span{color:#1f7a3a}
+.fact.ko{background:#fbe9e7}.fact.ko span{color:var(--red)}
+</style>
 </head>
 <body>
 <div class="top"><div class="brand">UM6P · FMS · UM6P HOSPITALS</div><h1>Pointage de présence</h1></div>
@@ -21,12 +29,17 @@
     <h2 id="sname" style="margin-top:10px"></h2>
     <p class="muted" id="sdate" style="margin-top:-6px"></p>
 
+    <div class="facts">
+      <div class="fact"><span class="ic">🗓️</span><div><b>Date du pointage</b><span id="now"></span></div></div>
+      <div class="fact" id="locBox"><span class="ic">📍</span><div><b>Localisation</b><span id="locTxt">Vérification de votre position…</span></div></div>
+    </div>
+
     <form id="f" novalidate>
       <label for="name">Nom et prénom</label>
       <input id="name" autocomplete="name" required>
       <label for="email">Email UM6P</label>
       <input id="email" type="email" autocomplete="email" placeholder="prenom.nom@um6p.ma" required>
-      <p class="muted" style="margin:12px 0 0">Votre position sera vérifiée une seule fois pour confirmer que vous êtes sur le campus.</p>
+      <p class="muted" style="margin:12px 0 0">Votre position sert uniquement à vérifier que vous êtes sur le campus UM6P de Benguerir : seule la distance au campus est enregistrée.</p>
       <div class="err" id="err" role="alert"></div>
       <button type="submit" id="go" style="width:100%">Je suis présent(e)</button>
       <p class="muted" id="timer" style="text-align:center;margin:10px 0 0"></p>
@@ -57,10 +70,24 @@ else{
     pass=r.pass;ts=r.ts;
     $('main').hidden=false;$('stype').textContent=r.session.type.toUpperCase();$('sname').textContent=r.session.name;$('sdate').textContent=fmtDate(r.session.date)+(r.session.debut?` · ${r.session.debut}–${r.session.fin}`:'')+(r.session.promotion?` · ${r.session.promotion}`:'');
     const tick=()=>{const left=Math.max(0,Math.round((ts+4*60000-Date.now())/1000));$('timer').textContent=left?`Temps restant pour valider : ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:'Délai dépassé : scannez à nouveau le QR code.';if(!left){$('go').disabled=true;clearInterval(timerId);}};
-    tick();timerId=setInterval(tick,1000);
+    campus=r.campus;
+    const clock=()=>{$('now').textContent=fmtNow(new Date());};clock();clockId=setInterval(clock,1000);
+    tick();timerId=setInterval(tick,1000);checkLocation();
   }).catch(()=>fatal('Connexion impossible. Vérifiez votre accès à Internet puis rescannez le QR code.'));
 }
 
+let campus=null,lastPos=null,clockId=null;
+const fmtNow=d=>{const s=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});return s[0].toUpperCase()+s.slice(1)+' à '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});};
+function dist(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function showLoc(state,txt){$('locBox').className='fact'+(state?' '+state:'');$('locTxt').textContent=txt;}
+async function checkLocation(){
+  if(!campus)return null;
+  try{const c=await locate();lastPos={c,t:Date.now()};
+    const d=dist(c.latitude,c.longitude,campus.lat,campus.lng),onC=d-Math.min(c.accuracy||0,300)<=campus.radius;
+    showLoc(onC?'ok':'ko',onC?'Vous êtes sur le campus UM6P de Benguerir ✓':`Hors du campus UM6P de Benguerir (à environ ${d<10000?Math.round(d/100)/10:Math.round(d/1000)} km). Le pointage ne sera pas accepté.`);
+    return c;
+  }catch(x){showLoc('ko',x.message);return null;}
+}
 function locate(){return new Promise((res,rej)=>{
   if(!navigator.geolocation)return rej(new Error('Votre navigateur ne permet pas la localisation.'));
   navigator.geolocation.getCurrentPosition(p=>res(p.coords),e=>rej(new Error(e.code===1?'Autorisez l’accès à votre position (réglages du navigateur), puis réessayez.':'Position introuvable. Activez la localisation et réessayez.')),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
@@ -72,14 +99,16 @@ $('f').addEventListener('submit',async e=>{
   if(name.length<3){$('err').textContent='Indiquez votre nom et prénom.';return;}
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$('err').textContent='Indiquez une adresse email valide.';return;}
   $('go').disabled=true;$('go').textContent='Vérification de la position…';
-  let c;try{c=await locate();}catch(x){$('err').textContent=x.message;$('go').disabled=false;$('go').textContent='Je suis présent(e)';return;}
+  let c=lastPos&&Date.now()-lastPos.t<60000?lastPos.c:await checkLocation();
+  if(!c){$('err').textContent='Position introuvable : autorisez la localisation dans les réglages du navigateur, puis réessayez.';$('go').disabled=false;$('go').textContent='Je suis présent(e)';return;}
   $('go').textContent='Enregistrement…';
   const r=await api('checkin',{id,pass,ts,device,name,email,lat:c.latitude,lng:c.longitude,acc:c.accuracy});
   if(!r.ok){$('err').textContent=r.error;$('go').disabled=false;$('go').textContent='Je suis présent(e)';return;}
   try{localStorage.setItem('pt_name',name);localStorage.setItem('pt_email',email);}catch(x){}
   clearInterval(timerId);$('f').hidden=true;$('ok').hidden=false;
-  const h=new Date(r.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  $('ok').textContent=r.already?`Vous étiez déjà enregistré(e) (${r.name}, à ${h}). Rien d'autre à faire.`:`Présence enregistrée à ${h}. Merci ${r.name} !`;
+  clearInterval(clockId);const when=r.at?fmtNow(new Date(r.at)):'';
+  $('now').textContent=when;showLoc('ok','Sur le campus UM6P de Benguerir ✓ (position vérifiée)');
+  $('ok').textContent=r.already?`Vous étiez déjà enregistré(e) : ${r.name}, ${when.charAt(0).toLowerCase()+when.slice(1)}. Rien d'autre à faire.`:`Présence enregistrée pour ${r.name}, ${when.charAt(0).toLowerCase()+when.slice(1)}. Merci !`;
 });
 }
 </script>
