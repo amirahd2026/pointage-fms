@@ -60,6 +60,12 @@ async function getSession(id) {
   if (!c) return null;
   return { ...c, name: c.cours, type: "Cours", open: c.open !== false, course: true };
 }
+async function rosterMap() {
+  const out = {};
+  for (const p of await listJSON("promos/")) out[p.name] = new Set(p.students.map((x) => x.email));
+  return out;
+}
+const DEFAULT_SETTINGS = { scolariteEmail: "", signature: "Service de scolarité\nFaculté des Sciences Médicales (FMS) – UM6P", templates: {} };
 async function setOpen(id, open) {
   const m = id.match(COURSE_ID);
   if (!m) {
@@ -265,9 +271,20 @@ export default async (req) => {
       const monday = mondayOf(clean(url.searchParams.get("monday"), 10) || new Date().toISOString().slice(0, 10));
       const wk = await getWeek(monday);
       const { blobs } = await s.list({ prefix: `checkins/${monday}.` });
-      const counts = {};
-      for (const b of blobs) { const id = b.key.split("/")[1]; counts[id] = (counts[id] || 0) + 1; }
-      wk.courses.forEach((c) => (c.count = counts[c.id] || 0));
+      const rosters = await rosterMap();
+      const counts = {}, inList = {};
+      for (const b of blobs) {
+        const [, id, email] = b.key.split("/");
+        counts[id] = (counts[id] || 0) + 1;
+        inList[id] = inList[id] || [];
+        inList[id].push(email);
+      }
+      wk.courses.forEach((c) => {
+        const r = rosters[c.promotion];
+        c.count = counts[c.id] || 0;
+        c.expected = r ? r.size : 0;
+        c.present = r ? (inList[c.id] || []).filter((e) => r.has(e)).length : c.count;
+      });
       return json({ ok: true, monday, courses: wk.courses });
     }
     if (route === "admin/course" && req.method === "POST") {
@@ -324,6 +341,69 @@ export default async (req) => {
         att[c.id] = (await listJSON(`checkins/${c.id}/`)).map((r) => ({ email: r.email, name: r.name, at: r.at, manual: !!r.manual }));
       }));
       return json({ ok: true, monday, promo, courses, roster, att });
+    }
+
+    // Paramètres des emails (adresse de la scolarité, signature, modèles)
+    if (route === "admin/settings" && req.method === "GET") {
+      return json({ ok: true, settings: { ...DEFAULT_SETTINGS, ...((await s.get("settings/main", { type: "json" })) || {}) } });
+    }
+    if (route === "admin/settings" && req.method === "POST") {
+      const cur = { ...DEFAULT_SETTINGS, ...((await s.get("settings/main", { type: "json" })) || {}) };
+      if ("scolariteEmail" in body) cur.scolariteEmail = clean(body.scolariteEmail, 300).toLowerCase();
+      if ("signature" in body) cur.signature = String(body.signature || "").slice(0, 600);
+      if (body.templates && typeof body.templates === "object") {
+        for (const k of ["change", "absence", "report"]) {
+          const t = body.templates[k];
+          if (t) cur.templates[k] = { subject: String(t.subject || "").slice(0, 300), body: String(t.body || "").slice(0, 6000) };
+        }
+      }
+      await s.setJSON("settings/main", cur);
+      return json({ ok: true, settings: cur });
+    }
+    // Suivi des emails envoyés pour un cours (changement, justificatifs, rapport)
+    if (route === "admin/mailmark" && req.method === "POST") {
+      const id = clean(body.id, 40), m = id.match(COURSE_ID), type = clean(body.type, 20);
+      if (!m || !["change", "absence", "report"].includes(type)) return fail("Requête invalide.");
+      const wk = await getWeek(m[1]);
+      const c = wk.courses.find((x) => x.id === id);
+      if (!c) return fail("Cours introuvable.", 404);
+      c.mails = { ...(c.mails || {}), [type]: body.undo ? null : new Date().toISOString() };
+      await s.setJSON(`weeks/${m[1]}`, wk);
+      return json({ ok: true, mails: c.mails });
+    }
+    // Indicateurs pour la scolarité, sur une période
+    if (route === "admin/kpis" && req.method === "GET") {
+      const from = clean(url.searchParams.get("from"), 10), to = clean(url.searchParams.get("to"), 10);
+      if (!isDate(from) || !isDate(to) || from > to) return fail("Période invalide.");
+      const now = Date.now();
+      const rosters = await listJSON("promos/");
+      const byPromo = Object.fromEntries(rosters.map((p) => [p.name, p]));
+      const { blobs } = await s.list({ prefix: "checkins/" });
+      const present = {};
+      for (const b of blobs) { const [, id, email] = b.key.split("/"); (present[id] = present[id] || new Set()).add(email); }
+      const sessions = [];
+      const studentAbs = {};
+      for (let m = mondayOf(from), n = 0; m <= to && n < 40; n++) {
+        for (const c of (await getWeek(m)).courses) {
+          if (c.date < from || c.date > to || /externship|internship|stage/i.test(c.cours)) continue;
+          // séance déjà commencée (heure du Maroc)
+          if (new Date(`${c.date}T${c.debut}:00${process.env.TZ_OFFSET || "+00:00"}`).getTime() > now) continue;
+          const roster = byPromo[c.promotion];
+          if (!roster || !roster.students.length) continue;
+          const got = present[c.id] || new Set();
+          let p = 0;
+          for (const st of roster.students) {
+            const k = `${c.promotion}|${st.email}`;
+            studentAbs[k] = studentAbs[k] || { nom: st.nom, prenom: st.prenom, email: st.email, promotion: c.promotion, seances: 0, absences: 0 };
+            studentAbs[k].seances++;
+            if (got.has(st.email)) p++; else studentAbs[k].absences++;
+          }
+          sessions.push({ id: c.id, date: c.date, debut: c.debut, fin: c.fin, promotion: c.promotion, groupe: c.groupe, cours: c.cours, enseignant: c.enseignant, expected: roster.students.length, present: p });
+        }
+        const d = new Date(m + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 7); m = d.toISOString().slice(0, 10);
+      }
+      const students = Object.values(studentAbs).filter((x) => x.absences > 0).sort((a, b) => b.absences / b.seances - a.absences / a.seances || b.absences - a.absences);
+      return json({ ok: true, from, to, sessions, students, promos: rosters.map((p) => ({ name: p.name, count: p.students.length })) });
     }
 
     return fail("Route inconnue.", 404);
