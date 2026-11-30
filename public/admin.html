@@ -21,6 +21,28 @@ td input.cell.saved{border-color:var(--bright);background:#eef8f0}
 .sticky{position:sticky;top:0;background:var(--cream);z-index:2;padding:10px 0}
 .miss{background:#fcebd9}
 .wrap{max-width:1500px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.chips .lbl{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px;text-transform:uppercase;min-width:130px}
+button.chip{min-height:34px;padding:0 14px;font-size:13px;background:#fff;color:var(--main);border:2px solid var(--line)}
+button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}
+.cal{display:grid;min-width:900px}
+.cal .h{font-weight:700;color:var(--main);font-size:13px;padding:6px 8px 10px;border-bottom:2px solid var(--line)}
+.cal .col{position:relative;border-left:1px solid var(--line)}
+.cal .hr{position:absolute;left:0;right:0;border-top:1px dashed #e3eae5}
+.cal .tm{position:relative;font-size:11px;color:var(--muted)}
+.cal .tm span{position:absolute;right:8px;transform:translateY(-50%)}
+.ev{position:absolute;border-radius:10px;padding:5px 8px;font-size:12px;line-height:1.3;overflow:hidden;cursor:pointer;background:#e6f4ea;border-left:4px solid var(--bright);color:var(--ink)}
+.ev:hover{box-shadow:0 4px 14px rgba(0,60,40,.2);z-index:3}
+.ev b{display:block;color:var(--main)}
+.ev.miss{border-left-color:#e8892b;background:#fdf1e4}
+.ev.ext{background:#eef1f5;border-left-color:#9aa7b4}
+.ev .meta{color:var(--muted);font-size:11px}
+.pm td,.pm th{padding:6px 6px;text-align:center;font-size:12px;white-space:nowrap}
+.pm td:first-child,.pm th:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1}
+.c-p{color:#1f7a3a;font-weight:700}.c-r{color:#c56a12;font-weight:700}.c-m{color:#2a5d9f;font-weight:700}.c-a{color:var(--red);font-weight:700;cursor:pointer}.c-a:hover{background:#fbe9e7}.c-f{color:#b9c4bf}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{background:var(--cream);border-radius:14px;padding:14px 16px}.kpi b{display:block;font-size:26px;line-height:1.2;color:var(--main)}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -36,7 +58,8 @@ td input.cell.saved{border-color:var(--bright);background:#eef8f0}
 
   <div id="app" hidden>
     <div class="tabs" role="tablist">
-      <button data-tab="planning" class="on">Planning de la semaine</button>
+      <button data-tab="planning" class="on">Planning</button>
+      <button data-tab="presences">Présences par promotion</button>
       <button data-tab="import">Importer un planning</button>
       <button data-tab="promos">Promotions et étudiants</button>
       <button data-tab="events">Événements</button>
@@ -50,10 +73,24 @@ td input.cell.saved{border-color:var(--bright);background:#eef8f0}
           <div class="row"><button class="ghost small" id="prevW">‹ Semaine précédente</button><input type="date" id="weekDate" style="width:auto"><button class="ghost small" id="nextW">Semaine suivante ›</button></div>
           <div class="row"><select id="promoFilter" style="width:auto"><option value="">Toutes les promotions</option></select><button class="ghost small" id="exportWeek">Exporter la semaine (Excel)</button></div>
         </div>
-        <p class="muted" id="weekInfo" style="margin:12px 0 0"></p>
-        <p class="muted" style="margin:6px 0 0">Salle, enseignant et horaires se modifient directement dans le tableau : la modification est enregistrée dès que vous quittez la case.</p>
+        <div id="promoChips"></div>
+        <div class="row" style="margin-top:14px;justify-content:space-between"><p class="muted" id="weekInfo" style="margin:0"></p>
+          <div class="row" id="viewSw"><button class="chip on" data-view="cal">Calendrier</button><button class="chip" data-view="list">Liste (modifier salle et enseignant)</button></div></div>
       </div>
       <div class="card" style="overflow-x:auto"><div id="weekTable"></div></div>
+    </section>
+
+    <!-- PRÉSENCES PAR PROMOTION -->
+    <section id="t-presences" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div class="row"><button class="ghost small" id="pPrev">‹ Semaine précédente</button><input type="date" id="pWeek" style="width:auto"><button class="ghost small" id="pNext">Semaine suivante ›</button></div>
+          <div class="row"><select id="pPromo" style="width:auto"></select><button class="ghost small" id="pExport">Exporter (Excel)</button></div>
+        </div>
+        <p class="muted" style="margin:12px 0 0"><span class="c-p">✓</span> présent · <span class="c-r">R</span> arrivé plus de 15 min après le début · <span class="c-m">M</span> pointé à la main · <span class="c-a">✗</span> absent (cliquez pour le marquer présent) · <span class="c-f">·</span> cours à venir</p>
+      </div>
+      <div class="card" id="pKpis"></div>
+      <div class="card" style="overflow-x:auto"><div id="pTable"></div></div>
     </section>
 
     <!-- IMPORT -->
@@ -141,20 +178,52 @@ async function start(){
   if(!r.ok){key='';try{sessionStorage.removeItem('pt_admin');localStorage.removeItem('pt_admin');}catch(e){}$('login').hidden=false;$('lerr').textContent=r.error||'';return;}
   $('login').hidden=true;$('app').hidden=false;
   $('promoFilter').innerHTML+=PROMOS.map(p=>`<option>${p}</option>`).join('');
+  $('pPromo').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');
+  const qp=new URLSearchParams(location.search).get('promo');if(qp&&PROMOS.includes(qp))$('promoFilter').value=qp;
+  renderChips();
   $('promoSel').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');
   $('ndate').value=new Date().toISOString().slice(0,10);
   $('weekDate').value=mondayOf(new URLSearchParams(location.search).get('semaine')||new Date().toISOString().slice(0,10));
+  $('pWeek').value=$('weekDate').value;
   loadWeek();
 }
 $('lf').onsubmit=e=>{e.preventDefault();key=$('key').value.trim();try{sessionStorage.setItem('pt_admin',key);if($('remember').checked)localStorage.setItem('pt_admin',key);}catch(x){}start();};
 $('logout').onclick=()=>{try{sessionStorage.removeItem('pt_admin');localStorage.removeItem('pt_admin');}catch(e){}location.reload();};
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button[data-tab]');if(!b)return;
   document.querySelectorAll('.tabs button[data-tab]').forEach(x=>x.classList.toggle('on',x===b));
-  ['planning','import','promos','events'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.tab);$('detail').hidden=true;
-  if(b.dataset.tab==='promos')loadPromos();if(b.dataset.tab==='events')loadEvents();if(b.dataset.tab==='planning')loadWeek();};
+  ['planning','presences','import','promos','events'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.tab);$('detail').hidden=true;
+  if(b.dataset.tab==='promos')loadPromos();if(b.dataset.tab==='events')loadEvents();if(b.dataset.tab==='planning')loadWeek();
+  if(b.dataset.tab==='presences'){if($('promoFilter').value)$('pPromo').value=$('promoFilter').value;loadPresences();}};
 
 // ---------- PLANNING ----------
-let week=[];
+let week=[],view='cal';
+const EXT=/externship|internship|stage/i;
+const toMin=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+(b||0);};
+const GROUPS=[['Médecine',PROMOS.slice(0,5)],['Pharmacie',PROMOS.slice(5,10)],['Soins infirmiers',PROMOS.slice(10,13)],['Kinésithérapie',PROMOS.slice(13)]];
+function renderChips(){
+  const f=$('promoFilter').value;
+  $('promoChips').innerHTML=`<div class="chips"><span class="lbl">Promotion</span><button class="chip ${f?'':'on'}" data-p="">Toutes</button></div>`+GROUPS.map(([g,ps])=>`<div class="chips"><span class="lbl">${g}</span>${ps.map(p=>`<button class="chip ${p===f?'on':''}" data-p="${p}">${p.replace(g+' ','Année ')}</button>`).join('')}</div>`).join('');
+}
+function syncURL(){const f=$('promoFilter').value;history.replaceState(null,'','?semaine='+$('weekDate').value+(f?'&promo='+encodeURIComponent(f):''));}
+$('promoChips').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;$('promoFilter').value=b.dataset.p;renderChips();renderWeek();});
+$('viewSw').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(!b)return;view=b.dataset.view;document.querySelectorAll('#viewSw button').forEach(x=>x.classList.toggle('on',x===b));renderWeek();});
+function calHTML(list,monday){
+  const nd=list.some(c=>new Date(c.date+'T12:00:00').getDay()===6)?6:5;
+  let s=8*60,e=18*60;list.forEach(c=>{s=Math.min(s,toMin(c.debut));e=Math.max(e,toMin(c.fin));});
+  s=Math.floor(s/60)*60;e=Math.ceil(e/60)*60;const PX=1.15,H=(e-s)*PX;
+  let h=`<div class="cal" style="grid-template-columns:52px repeat(${nd},minmax(0,1fr))"><div class="h"></div>`;
+  for(let d=0;d<nd;d++)h+=`<div class="h">${JOURS[d]} ${fmtD(addDays(monday,d)).slice(0,5)}</div>`;
+  h+=`<div class="tm" style="height:${H}px">`;for(let m=s;m<=e;m+=60)h+=`<span style="top:${(m-s)*PX}px">${String(m/60).padStart(2,'0')}:00</span>`;h+='</div>';
+  for(let d=0;d<nd;d++){
+    const ds=addDays(monday,d),items=list.filter(c=>c.date===ds).sort((a,b)=>a.debut.localeCompare(b.debut));
+    const lanes=[],lane=new Map();items.forEach(c=>{let i=lanes.findIndex(end=>end<=toMin(c.debut));if(i<0){i=lanes.length;lanes.push(0);}lanes[i]=toMin(c.fin);lane.set(c,i);});
+    const n=Math.max(1,lanes.length);
+    h+=`<div class="col" style="height:${H}px">`;for(let m=s;m<=e;m+=60)h+=`<div class="hr" style="top:${(m-s)*PX}px"></div>`;
+    for(const c of items){const ext=EXT.test(c.cours),miss=!ext&&(!c.salle||!c.enseignant),l=lane.get(c);
+      h+=`<div class="ev ${ext?'ext':miss?'miss':''}" data-id="${esc(c.id)}" title="${esc(c.cours)}" style="top:${(toMin(c.debut)-s)*PX+1}px;height:${Math.max(22,(toMin(c.fin)-toMin(c.debut))*PX-3)}px;left:calc(${l*100/n}% + 3px);width:calc(${100/n}% - 6px)"><span class="meta">${c.debut}–${c.fin}${c.groupe?' · '+esc(c.groupe):''}</span><b>${esc(c.cours)}</b><span class="meta">${ext?'':esc(c.salle||'Salle à préciser')}${c.enseignant?' · '+esc(c.enseignant):''}${c.count?' · '+c.count+' présents':''}</span></div>`;}
+    h+='</div>';}
+  return h+'</div>';
+}
 async function loadWeek(){
   const monday=mondayOf($('weekDate').value||new Date().toISOString().slice(0,10));$('weekDate').value=monday;
   $('weekTable').innerHTML='<p class="muted">Chargement…</p>';
@@ -165,8 +234,10 @@ function renderWeek(){
   const f=$('promoFilter').value,list=week.filter(c=>!f||c.promotion===f),monday=$('weekDate').value;
   const noRoom=list.filter(c=>!c.salle&&!/externship|internship|stage/i.test(c.cours)).length,noT=list.filter(c=>!c.enseignant&&!/externship|internship|stage/i.test(c.cours)).length;
   $('weekInfo').textContent=`Semaine du ${fmtD(monday)} au ${fmtD(addDays(monday,4))} · ${list.length} cours${list.length?` · ${noRoom} sans salle · ${noT} sans enseignant`:''}`;
+  syncURL();
   if(!list.length){$('weekTable').innerHTML='<p class="muted">Aucun cours cette semaine. Importez le planning dans l’onglet « Importer un planning ».</p>';return;}
-  let html='',cur='';
+  if(view==='cal'&&f){$('weekTable').innerHTML=calHTML(list,monday)+'<p class="muted" style="margin:14px 0 0">Cliquez sur un cours pour voir les présences et afficher le QR code. Orange : salle ou enseignant à préciser (onglet Liste).</p>';return;}
+  let html=view==='cal'?'<p class="muted" style="margin:0 0 8px">Choisissez une promotion ci-dessus pour afficher son calendrier de la semaine.</p>':'',cur='';
   for(const c of list){
     if(c.date!==cur){if(cur)html+='</tbody></table>';cur=c.date;const d=new Date(c.date+'T12:00:00');
       html+=`<div class="day">${JOURS[(d.getDay()+6)%7]} ${fmtD(c.date)}</div><table><thead><tr><th>Horaire</th><th>Promotion</th><th>Cours</th><th>Salle</th><th>Enseignant</th><th>Email enseignant</th><th>Présents</th><th></th></tr></thead><tbody>`;}
@@ -188,12 +259,51 @@ $('weekTable').addEventListener('change',async e=>{
   if(!r.ok){alertBox(r.error);return;}
   const i=week.findIndex(c=>c.id===id);week[i]={...week[i],...r.course};inp.classList.add('saved');inp.classList.remove('miss');setTimeout(()=>inp.classList.remove('saved'),1500);
 });
-$('weekTable').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(b)showDetail(b.dataset.d);});
+$('weekTable').addEventListener('click',e=>{const b=e.target.closest('button[data-d],.ev');if(b)showDetail(b.dataset.d||b.dataset.id);});
 $('weekDate').onchange=loadWeek;$('promoFilter').onchange=renderWeek;
 $('prevW').onclick=()=>{$('weekDate').value=addDays(mondayOf($('weekDate').value),-7);loadWeek();};
 $('nextW').onclick=()=>{$('weekDate').value=addDays(mondayOf($('weekDate').value),7);loadWeek();};
 $('exportWeek').onclick=()=>{const f=$('promoFilter').value;xlsx('Planning semaine du '+$('weekDate').value+(f?' '+f:''),['Date','Début','Fin','Promotion','Groupe','Cours','Salle','Enseignant','Email enseignant','Présents'],week.filter(c=>!f||c.promotion===f).map(c=>[c.date,c.debut,c.fin,c.promotion,c.groupe,c.cours,c.salle,c.enseignant,c.emailEns||'',c.count]));};
 function alertBox(m){$('weekInfo').textContent='⚠ '+m;}
+
+// ---------- PRÉSENCES PAR PROMOTION ----------
+let rep=null;
+const startOf=c=>new Date(c.date+'T'+c.debut+':00');
+const LBL={P:'Présent',R:'Retard',M:'Pointé à la main',A:'Absent',F:''},SYM={P:'✓',R:'R',M:'M',A:'✗',F:'·'},CLS={P:'c-p',R:'c-r',M:'c-m',A:'c-a',F:'c-f'};
+function cellOf(c,st){const a=(rep.att[c.id]||[]).find(x=>x.email===st.email);
+  if(a)return a.manual?'M':(new Date(a.at)-startOf(c)>15*60000?'R':'P');
+  return startOf(c)>new Date()?'F':'A';}
+async function loadPresences(){
+  const promo=$('pPromo').value,monday=mondayOf($('pWeek').value||new Date().toISOString().slice(0,10));$('pWeek').value=monday;
+  $('pTable').innerHTML='<p class="muted">Chargement…</p>';$('pKpis').innerHTML='';
+  const r=await get(`admin/report?promo=${encodeURIComponent(promo)}&monday=${monday}`);
+  if(!r.ok){$('pTable').innerHTML=`<p class="err">${esc(r.error)}</p>`;return;}
+  rep=r;rep.courses=r.courses.filter(c=>!EXT.test(c.cours));renderPresences();
+}
+function renderPresences(){
+  const {courses,roster}=rep;rep.rows=[];
+  if(!roster.length||!courses.length){$('pKpis').innerHTML=`<p class="muted" style="margin:0">${roster.length?`Aucun cours pour ${esc(rep.promo)} cette semaine.`:`Aucune liste d’étudiants pour ${esc(rep.promo)} : ajoutez-la dans « Promotions et étudiants ».`}</p>`;$('pTable').innerHTML='';return;}
+  const now=new Date(),past=courses.filter(c=>startOf(c)<=now);
+  rep.rows=roster.map(st=>{const cells=courses.map(c=>cellOf(c,st)),done=cells.filter(x=>x!=='F'),pres=done.filter(x=>x!=='A').length;
+    return {st,cells,pres,abs:done.length-pres,late:cells.filter(x=>x==='R').length,rate:done.length?pres/done.length:null};})
+    .sort((a,b)=>b.abs-a.abs||a.st.nom.localeCompare(b.st.nom));
+  const tot=rep.rows.reduce((s,r)=>s+r.pres,0),poss=rep.rows.length*past.length;
+  const k=(v,l)=>`<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`;
+  $('pKpis').innerHTML=`<div class="kpis">${k(`${past.length} / ${courses.length}`,'cours passés cette semaine')}${k(poss?Math.round(tot/poss*100)+' %':'—','taux de présence')}${k(`${rep.rows.filter(r=>r.abs>0).length} / ${rep.rows.length}`,'étudiants avec au moins une absence')}${k(rep.rows.reduce((s,r)=>s+r.late,0),'arrivées en retard')}</div>`;
+  const day=c=>JOURS[(new Date(c.date+'T12:00:00').getDay()+6)%7].slice(0,3);
+  let h=`<table class="pm"><thead><tr><th>Étudiant (${rep.rows.length})</th>${courses.map(c=>`<th title="${esc(c.cours)}${c.groupe?' · '+esc(c.groupe):''}">${day(c)} ${c.debut}<br><span class="pill">${esc(c.cours.slice(0,16))}${c.cours.length>16?'…':''}</span></th>`).join('')}<th>Présent</th><th>Absent</th><th>Taux</th></tr></thead><tbody>`;
+  for(const r of rep.rows)h+=`<tr><td title="${esc(r.st.email)}">${esc(r.st.nom)} ${esc(r.st.prenom)}</td>${r.cells.map((x,i)=>`<td class="${CLS[x]}" title="${LBL[x]}" ${x==='A'?`data-c="${i}" data-e="${esc(r.st.email)}"`:''}>${SYM[x]}</td>`).join('')}<td>${r.pres}</td><td>${r.abs?`<b class="c-a" style="cursor:default">${r.abs}</b>`:0}</td><td>${r.rate==null?'—':Math.round(r.rate*100)+' %'}</td></tr>`;
+  h+=`<tr><th>Taux par cours</th>${courses.map(c=>{if(startOf(c)>now)return '<td class="c-f">·</td>';const n=rep.rows.filter(r=>(rep.att[c.id]||[]).some(a=>a.email===r.st.email)).length;return `<td><b>${Math.round(n/rep.rows.length*100)} %</b></td>`;}).join('')}<td></td><td></td><td></td></tr>`;
+  $('pTable').innerHTML=h+'</tbody></table>';
+}
+$('pTable').addEventListener('click',async e=>{const td=e.target.closest('td[data-e]');if(!td)return;const c=rep.courses[+td.dataset.c],st=rep.roster.find(s=>s.email===td.dataset.e);
+  if(!confirm(`Marquer ${st.prenom} ${st.nom} présent(e) au cours « ${c.cours} » du ${fmtD(c.date)} à ${c.debut} ?`))return;
+  const r=await post('admin/mark',{id:c.id,email:st.email,name:`${st.prenom} ${st.nom}`.trim()});if(!r.ok){$('pKpis').insertAdjacentHTML('afterbegin',`<p class="err">${esc(r.error)}</p>`);return;}
+  (rep.att[c.id]=rep.att[c.id]||[]).push({email:st.email,manual:true,at:new Date().toISOString()});renderPresences();});
+$('pPromo').onchange=loadPresences;$('pWeek').onchange=loadPresences;
+$('pPrev').onclick=()=>{$('pWeek').value=addDays(mondayOf($('pWeek').value),-7);loadPresences();};
+$('pNext').onclick=()=>{$('pWeek').value=addDays(mondayOf($('pWeek').value),7);loadPresences();};
+$('pExport').onclick=()=>{if(!rep||!rep.rows.length)return;xlsx(`Présences ${rep.promo} semaine du ${rep.monday}`,['Nom','Prénom','Email',...rep.courses.map(c=>`${c.date} ${c.debut} ${c.cours}${c.groupe?' ('+c.groupe+')':''}`),'Présent','Absent','Taux'],rep.rows.map(r=>[r.st.nom,r.st.prenom,r.st.email,...r.cells.map(x=>LBL[x]),r.pres,r.abs,r.rate==null?'':Math.round(r.rate*100)+' %']));};
 
 // ---------- IMPORT ----------
 let parsed=[];
@@ -278,7 +388,7 @@ async function showDetail(id){
   $('manualCmp').hidden=!!r.roster;
   if(r.roster){
     const by=new Map(rows.map(x=>[x.email,x]));const seen=new Set();
-    table=r.roster.map(st=>{seen.add(st.email);const x=by.get(st.email);return {name:`${st.prenom} ${st.nom}`.trim(),email:st.email,at:x?.at,status:x?'Présent':'Absent'};})
+    table=r.roster.map(st=>{seen.add(st.email);const x=by.get(st.email);return {name:`${st.prenom} ${st.nom}`.trim(),email:st.email,at:x?.at,manual:x?.manual,status:x?'Présent':'Absent'};})
       .concat(rows.filter(x=>!seen.has(x.email)).map(x=>({...x,status:'Hors liste'})));
     table.sort((a,b)=>(a.status==='Absent')-(b.status==='Absent')||a.name.localeCompare(b.name));
   } else {table=rows.map(x=>({...x,status:'Présent'}));if(c)$('manualCmp').hidden=false;}
@@ -289,9 +399,10 @@ function render(){
   const p=table.filter(x=>x.status==='Présent').length,a=table.filter(x=>x.status==='Absent').length,h=table.filter(x=>x.status==='Hors liste').length;
   if(a||current?.isCourse&&table.length)$('dsum').textContent=`${p} présents · ${a} absents${h?` · ${h} hors liste`:''}${p+a?` · taux ${Math.round(p/(p+a)*100)} %`:''}`;
   else if(!$('dsum').textContent.startsWith('Aucune liste'))$('dsum').textContent=`${p} présents`;
-  $('rows').innerHTML=table.length?table.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td>${x.at?fmtT(x.at):'—'}</td><td><span class="badge ${x.status==='Absent'?'off':''}">${x.status.toUpperCase()}</span></td><td>${x.at?`<button class="danger small" data-rm="${esc(x.email)}">Retirer</button>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">Aucun pointage pour l’instant.</td></tr>';
+  $('rows').innerHTML=table.length?table.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td>${x.at?fmtT(x.at):'—'}</td><td><span class="badge ${x.status==='Absent'?'off':''}">${x.status.toUpperCase()}</span>${x.manual?' <span class="badge" style="background:#e5edf7;color:#2a5d9f">À LA MAIN</span>':current?.isCourse&&x.at&&new Date(x.at)-startOf(current)>15*60000?' <span class="badge" style="background:#fdf1e4;color:#c56a12">RETARD</span>':''}</td><td>${x.at?`<button class="danger small" data-rm="${esc(x.email)}">Retirer</button>`:x.status==='Absent'?`<button class="ghost small" data-mk="${esc(x.email)}" data-n="${esc(x.name)}">Marquer présent</button>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="muted">Aucun pointage pour l’instant.</td></tr>';
 }
-$('rows').onclick=async e=>{const b=e.target.closest('button[data-rm]');if(!b)return;if(!confirm('Retirer ce pointage ?'))return;await post('admin/remove-checkin',{id:current.id,email:b.dataset.rm});showDetail(current.id);};
+$('rows').onclick=async e=>{const m=e.target.closest('button[data-mk]');if(m){m.disabled=true;const r=await post('admin/mark',{id:current.id,email:m.dataset.mk,name:m.dataset.n});if(!r.ok){$('dsum').textContent=r.error;return;}return showDetail(current.id);}
+  const b=e.target.closest('button[data-rm]');if(!b)return;if(!confirm('Retirer ce pointage ?'))return;await post('admin/remove-checkin',{id:current.id,email:b.dataset.rm});showDetail(current.id);};
 $('dclose').onclick=()=>{$('detail').hidden=true;};
 $('dexport').onclick=()=>xlsx(`Présences ${current.name} ${current.date}${current.promotion?' '+current.promotion:''}`,['Nom','Email','Statut','Heure de pointage'],table.map(x=>[x.name,x.email,x.status,x.at?new Date(x.at).toLocaleString('fr-FR'):'']));
 $('compare').onclick=()=>{const exp=FMSImport.parseStudents($('roster').value);if(!exp.length)return;
