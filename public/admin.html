@@ -43,6 +43,17 @@ button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .kpi{background:var(--cream);border-radius:14px;padding:14px 16px}.kpi b{display:block;font-size:26px;line-height:1.2;color:var(--main)}
 @media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
+.ev .st{display:inline-block;margin-top:3px;font-size:11px;font-weight:600;background:#fff;border-radius:8px;padding:1px 7px;color:var(--main)}
+.ev .st.lo{color:var(--red)}
+.mail{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.mail .t{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+.mail .done{color:var(--muted)}
+.pv{background:var(--cream);border-radius:14px;padding:16px;margin-top:14px}
+.pv pre{white-space:pre-wrap;font:inherit;font-size:14px;margin:8px 0 0;background:#fff;border-radius:10px;padding:14px}
+.bar{height:10px;border-radius:6px;background:#e3eae5;overflow:hidden;min-width:120px}.bar i{display:block;height:100%;background:var(--bright)}
+.bar i.lo{background:#e8892b}.bar i.vlo{background:var(--red)}
+@media(max-width:700px){.mail{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -62,6 +73,8 @@ button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}
       <button data-tab="presences">Présences par promotion</button>
       <button data-tab="import">Importer un planning</button>
       <button data-tab="promos">Promotions et étudiants</button>
+      <button data-tab="emails">Emails</button>
+      <button data-tab="kpis">KPIs scolarité</button>
       <button data-tab="events">Événements</button>
       <button class="ghost" id="logout" style="margin-left:auto">Se déconnecter</button>
     </div>
@@ -75,7 +88,7 @@ button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}
         </div>
         <div id="promoChips"></div>
         <div class="row" style="margin-top:14px;justify-content:space-between"><p class="muted" id="weekInfo" style="margin:0"></p>
-          <div class="row" id="viewSw"><button class="chip on" data-view="cal">Calendrier</button><button class="chip" data-view="list">Liste (modifier salle et enseignant)</button></div></div>
+          <div class="row" id="viewSw"><button class="chip on" data-view="cal">Agenda de la semaine</button><button class="chip" data-view="list">Liste (modifier salle et enseignant)</button></div></div>
       </div>
       <div class="card" style="overflow-x:auto"><div id="weekTable"></div></div>
     </section>
@@ -91,6 +104,50 @@ button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}
       </div>
       <div class="card" id="pKpis"></div>
       <div class="card" style="overflow-x:auto"><div id="pTable"></div></div>
+    </section>
+
+    <!-- EMAILS -->
+    <section id="t-emails" hidden>
+      <div class="card">
+        <h2>Emails à préparer</h2>
+        <p class="okbox" style="font-size:14px;padding:12px 16px;margin:0 0 14px">Aucun email ne part automatiquement. Chaque bouton ouvre un brouillon dans Outlook : vous relisez, puis c’est vous qui cliquez sur Envoyer.</p>
+        <div class="row" style="justify-content:space-between">
+          <div class="row"><button class="ghost small" id="ePrev">‹ Semaine précédente</button><input type="date" id="eWeek" style="width:auto"><button class="ghost small" id="eNext">Semaine suivante ›</button></div>
+          <div class="row"><select id="ePromo" style="width:auto"><option value="">Toutes les promotions</option></select><label class="muted" style="display:flex;gap:6px;align-items:center;margin:0;font-weight:400"><input type="checkbox" id="eDone" style="width:auto">Afficher aussi les emails déjà envoyés</label></div>
+        </div>
+        <div id="eList" style="margin-top:8px"></div>
+        <div id="ePrev2"></div>
+      </div>
+      <div class="card">
+        <h2>Paramètres</h2>
+        <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+          <div><label for="sScol">Email du gestionnaire de scolarité (rapports de présence)</label><input id="sScol" placeholder="prenom.nom@um6p.ma"></div>
+          <div><label for="sSign">Signature des emails</label><textarea id="sSign" rows="3"></textarea></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button id="sSave">Enregistrer</button><span class="muted" id="sMsg"></span></div>
+      </div>
+      <div class="card">
+        <h2>Modèles d’emails</h2>
+        <p class="muted" style="margin-top:-4px">Champs remplis automatiquement : {{cours}} {{promotion}} {{groupe}} {{date}} {{horaire}} {{salle}} {{enseignant}} {{changements}} {{inscrits}} {{presents}} {{absents}} {{taux}} {{liste_absents}} {{liste_retards}} {{signature}}</p>
+        <div id="tplBox"></div>
+        <div class="row" style="margin-top:12px"><button id="tSave">Enregistrer les modèles</button><button class="ghost" id="tReset">Revenir aux modèles par défaut</button><span class="muted" id="tMsg"></span></div>
+      </div>
+    </section>
+
+    <!-- KPIS -->
+    <section id="t-kpis" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div class="row" id="kPresets"><button class="chip" data-k="week">Cette semaine</button><button class="chip" data-k="last">Semaine dernière</button><button class="chip" data-k="month">Ce mois</button><button class="chip on" data-k="sem">Depuis le début du semestre</button></div>
+          <div class="row"><input type="date" id="kFrom" style="width:auto"><span class="muted">au</span><input type="date" id="kTo" style="width:auto"><button class="small" id="kGo">Afficher</button><button class="ghost small" id="kExport">Exporter (Excel)</button></div>
+        </div>
+        <p class="muted" style="margin:12px 0 0">Calculé sur les séances déjà commencées, pour les promotions dont la liste d’étudiants est enregistrée (stages et externats exclus).</p>
+      </div>
+      <div class="card" id="kSum"></div>
+      <div class="card"><h2>Par promotion</h2><div style="overflow-x:auto"><table id="kPromo"></table></div></div>
+      <div class="card"><h2>Évolution par semaine</h2><div style="overflow-x:auto"><table id="kWeeks"></table></div></div>
+      <div class="card"><h2>Séances avec le plus faible taux de présence</h2><div style="overflow-x:auto"><table id="kLow"></table></div></div>
+      <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Étudiants à suivre</h2><label class="muted" style="display:flex;gap:8px;align-items:center;margin:0;font-weight:400">Taux d’absence à partir de <input type="number" id="kThr" value="20" min="0" max="100" style="width:80px"> %</label></div><div style="overflow-x:auto;margin-top:10px"><table id="kStud"></table></div></div>
     </section>
 
     <!-- IMPORT -->
@@ -179,7 +236,9 @@ async function start(){
   $('login').hidden=true;$('app').hidden=false;
   $('promoFilter').innerHTML+=PROMOS.map(p=>`<option>${p}</option>`).join('');
   $('pPromo').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');
-  const qp=new URLSearchParams(location.search).get('promo');if(qp&&PROMOS.includes(qp))$('promoFilter').value=qp;
+  $('ePromo').innerHTML+=PROMOS.map(p=>`<option>${p}</option>`).join('');
+  let qp=new URLSearchParams(location.search).get('promo');try{if(!qp)qp=localStorage.getItem('pt_promo');}catch(e){}
+  $('promoFilter').value=qp&&PROMOS.includes(qp)?qp:PROMOS[0];
   renderChips();
   $('promoSel').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');
   $('ndate').value=new Date().toISOString().slice(0,10);
@@ -191,9 +250,11 @@ $('lf').onsubmit=e=>{e.preventDefault();key=$('key').value.trim();try{sessionSto
 $('logout').onclick=()=>{try{sessionStorage.removeItem('pt_admin');localStorage.removeItem('pt_admin');}catch(e){}location.reload();};
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button[data-tab]');if(!b)return;
   document.querySelectorAll('.tabs button[data-tab]').forEach(x=>x.classList.toggle('on',x===b));
-  ['planning','presences','import','promos','events'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.tab);$('detail').hidden=true;
+  ['planning','presences','emails','kpis','import','promos','events'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.tab);$('detail').hidden=true;
   if(b.dataset.tab==='promos')loadPromos();if(b.dataset.tab==='events')loadEvents();if(b.dataset.tab==='planning')loadWeek();
-  if(b.dataset.tab==='presences'){if($('promoFilter').value)$('pPromo').value=$('promoFilter').value;loadPresences();}};
+  if(b.dataset.tab==='presences'){if($('promoFilter').value)$('pPromo').value=$('promoFilter').value;loadPresences();}
+  if(b.dataset.tab==='emails'){if(!$('eWeek').value)$('eWeek').value=$('weekDate').value;loadEmails();}
+  if(b.dataset.tab==='kpis'&&!kData)kPreset('sem');};
 
 // ---------- PLANNING ----------
 let week=[],view='cal';
@@ -202,11 +263,14 @@ const toMin=t=>{const[a,b]=String(t).split(':').map(Number);return a*60+(b||0);}
 const GROUPS=[['Médecine',PROMOS.slice(0,5)],['Pharmacie',PROMOS.slice(5,10)],['Soins infirmiers',PROMOS.slice(10,13)],['Kinésithérapie',PROMOS.slice(13)]];
 function renderChips(){
   const f=$('promoFilter').value;
-  $('promoChips').innerHTML=`<div class="chips"><span class="lbl">Promotion</span><button class="chip ${f?'':'on'}" data-p="">Toutes</button></div>`+GROUPS.map(([g,ps])=>`<div class="chips"><span class="lbl">${g}</span>${ps.map(p=>`<button class="chip ${p===f?'on':''}" data-p="${p}">${p.replace(g+' ','Année ')}</button>`).join('')}</div>`).join('');
+  const rt=p=>{const r=promoRate(p);return r?`<small title="Présence aux cours déjà passés cette semaine">${Math.round(r.rate*100)} %</small>`:'';};
+  $('promoChips').innerHTML=(view==='list'?`<div class="chips"><span class="lbl">Promotion</span><button class="chip ${f?'':'on'}" data-p="">Toutes</button></div>`:'')+GROUPS.map(([g,ps])=>`<div class="chips"><span class="lbl">${g}</span>${ps.map(p=>`<button class="chip ${p===f?'on':''}" data-p="${p}">${p.replace(g+' ','Année ')}${rt(p)}</button>`).join('')}</div>`).join('');
 }
-function syncURL(){const f=$('promoFilter').value;history.replaceState(null,'','?semaine='+$('weekDate').value+(f?'&promo='+encodeURIComponent(f):''));}
+const started=c=>new Date(c.date+'T'+c.debut+':00')<=new Date();
+function promoRate(p){const cs=week.filter(c=>c.promotion===p&&started(c)&&!EXT.test(c.cours)&&c.expected);const e=cs.reduce((s,c)=>s+c.expected,0),pr=cs.reduce((s,c)=>s+c.present,0);return e?{n:cs.length,e,pr,rate:pr/e}:null;}
+function syncURL(){try{if($('promoFilter').value)localStorage.setItem('pt_promo',$('promoFilter').value);}catch(e){}const f=$('promoFilter').value;history.replaceState(null,'','?semaine='+$('weekDate').value+(f?'&promo='+encodeURIComponent(f):''));}
 $('promoChips').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;$('promoFilter').value=b.dataset.p;renderChips();renderWeek();});
-$('viewSw').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(!b)return;view=b.dataset.view;document.querySelectorAll('#viewSw button').forEach(x=>x.classList.toggle('on',x===b));renderWeek();});
+$('viewSw').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(!b)return;view=b.dataset.view;document.querySelectorAll('#viewSw button').forEach(x=>x.classList.toggle('on',x===b));if(view==='cal'&&!$('promoFilter').value)$('promoFilter').value=PROMOS[0];renderWeek();});
 function calHTML(list,monday){
   const nd=list.some(c=>new Date(c.date+'T12:00:00').getDay()===6)?6:5;
   let s=8*60,e=18*60;list.forEach(c=>{s=Math.min(s,toMin(c.debut));e=Math.max(e,toMin(c.fin));});
@@ -220,7 +284,7 @@ function calHTML(list,monday){
     const n=Math.max(1,lanes.length);
     h+=`<div class="col" style="height:${H}px">`;for(let m=s;m<=e;m+=60)h+=`<div class="hr" style="top:${(m-s)*PX}px"></div>`;
     for(const c of items){const ext=EXT.test(c.cours),miss=!ext&&(!c.salle||!c.enseignant),l=lane.get(c);
-      h+=`<div class="ev ${ext?'ext':miss?'miss':''}" data-id="${esc(c.id)}" title="${esc(c.cours)}" style="top:${(toMin(c.debut)-s)*PX+1}px;height:${Math.max(22,(toMin(c.fin)-toMin(c.debut))*PX-3)}px;left:calc(${l*100/n}% + 3px);width:calc(${100/n}% - 6px)"><span class="meta">${c.debut}–${c.fin}${c.groupe?' · '+esc(c.groupe):''}</span><b>${esc(c.cours)}</b><span class="meta">${ext?'':esc(c.salle||'Salle à préciser')}${c.enseignant?' · '+esc(c.enseignant):''}${c.count?' · '+c.count+' présents':''}</span></div>`;}
+      h+=`<div class="ev ${ext?'ext':miss?'miss':''}" data-id="${esc(c.id)}" title="${esc(c.cours)}" style="top:${(toMin(c.debut)-s)*PX+1}px;height:${Math.max(22,(toMin(c.fin)-toMin(c.debut))*PX-3)}px;left:calc(${l*100/n}% + 3px);width:calc(${100/n}% - 6px)"><span class="meta">${c.debut}–${c.fin}${c.groupe?' · '+esc(c.groupe):''}</span><b>${esc(c.cours)}</b><span class="meta">${ext?'':esc(c.salle||'Salle à préciser')}${c.enseignant?' · '+esc(c.enseignant):''}</span>${!ext&&started(c)?(c.expected?`<br><span class="st ${c.present/c.expected<.7?'lo':''}">✓ ${c.present} présents · ✗ ${c.expected-c.present} absents · ${Math.round(c.present/c.expected*100)} %</span>`:`<br><span class="st">${c.count} présents</span>`):''}</div>`;}
     h+='</div>';}
   return h+'</div>';
 }
@@ -233,11 +297,12 @@ async function loadWeek(){
 function renderWeek(){
   const f=$('promoFilter').value,list=week.filter(c=>!f||c.promotion===f),monday=$('weekDate').value;
   const noRoom=list.filter(c=>!c.salle&&!/externship|internship|stage/i.test(c.cours)).length,noT=list.filter(c=>!c.enseignant&&!/externship|internship|stage/i.test(c.cours)).length;
-  $('weekInfo').textContent=`Semaine du ${fmtD(monday)} au ${fmtD(addDays(monday,4))} · ${list.length} cours${list.length?` · ${noRoom} sans salle · ${noT} sans enseignant`:''}`;
-  syncURL();
+  const pr=f?promoRate(f):null;
+  $('weekInfo').textContent=`Semaine du ${fmtD(monday)} au ${fmtD(addDays(monday,4))} · ${list.length} cours${list.length?` · ${noRoom} sans salle · ${noT} sans enseignant`:''}${pr?` · présence ${Math.round(pr.rate*100)} % sur ${pr.n} cours passés (${pr.pr} présences sur ${pr.e} attendues)`:''}`;
+  renderChips();syncURL();
   if(!list.length){$('weekTable').innerHTML='<p class="muted">Aucun cours cette semaine. Importez le planning dans l’onglet « Importer un planning ».</p>';return;}
-  if(view==='cal'&&f){$('weekTable').innerHTML=calHTML(list,monday)+'<p class="muted" style="margin:14px 0 0">Cliquez sur un cours pour voir les présences et afficher le QR code. Orange : salle ou enseignant à préciser (onglet Liste).</p>';return;}
-  let html=view==='cal'?'<p class="muted" style="margin:0 0 8px">Choisissez une promotion ci-dessus pour afficher son calendrier de la semaine.</p>':'',cur='';
+  if(view==='cal'){$('weekTable').innerHTML=calHTML(list,monday)+'<p class="muted" style="margin:14px 0 0">Cliquez sur un cours pour voir la liste de présence et afficher le QR code. Pour les cours passés : présents, absents et taux de présence de la promotion. Orange : salle ou enseignant à préciser (onglet Liste).</p>';return;}
+  let html='',cur='';
   for(const c of list){
     if(c.date!==cur){if(cur)html+='</tbody></table>';cur=c.date;const d=new Date(c.date+'T12:00:00');
       html+=`<div class="day">${JOURS[(d.getDay()+6)%7]} ${fmtD(c.date)}</div><table><thead><tr><th>Horaire</th><th>Promotion</th><th>Cours</th><th>Salle</th><th>Enseignant</th><th>Email enseignant</th><th>Présents</th><th></th></tr></thead><tbody>`;}
@@ -408,6 +473,129 @@ $('dexport').onclick=()=>xlsx(`Présences ${current.name} ${current.date}${curre
 $('compare').onclick=()=>{const exp=FMSImport.parseStudents($('roster').value);if(!exp.length)return;
   const by=new Map(rows.map(x=>[x.email,x]));const seen=new Set();
   table=exp.map(st=>{seen.add(st.email);const x=by.get(st.email);return {name:x?.name||`${st.prenom} ${st.nom}`.trim(),email:st.email,at:x?.at,status:x?'Présent':'Absent'};}).concat(rows.filter(x=>!seen.has(x.email)).map(x=>({...x,status:'Hors liste'})));render();};
+// ---------- EMAILS (brouillons uniquement : rien n'est envoyé automatiquement) ----------
+const SIGN0="Service de scolarité\nFaculté des Sciences Médicales (FMS) – UM6P";
+const TPL0={
+ change:{subject:"Changement de séance : {{cours}} ({{promotion}}) – {{date}}",body:"Bonjour,\n\nLa séance ci-dessous a été modifiée.\n\n{{changements}}\n\nSéance mise à jour :\nCours : {{cours}}\nPromotion : {{promotion}}{{groupe}}\nDate : {{date}}\nHoraire : {{horaire}}\nSalle : {{salle}}\nEnseignant : {{enseignant}}\n\nMerci d’en tenir compte.\n\n{{signature}}"},
+ absence:{subject:"Absence au cours {{cours}} du {{date}} : justificatif à envoyer",body:"Bonjour,\n\nVous avez été enregistré(e) absent(e) à la séance suivante :\n\nCours : {{cours}}\nPromotion : {{promotion}}{{groupe}}\nDate : {{date}}, {{horaire}}\nSalle : {{salle}}\n\nSi votre absence est justifiée, envoyez votre justificatif (certificat médical ou autre document) en réponse à ce message sous 48 heures. Sans justificatif, l’absence sera retenue.\n\nSi vous étiez présent(e) mais n’avez pas pu pointer, signalez-le dans le même délai.\n\n{{signature}}"},
+ report:{subject:"Rapport de présence : {{promotion}} – {{cours}} – {{date}}",body:"Bonjour,\n\nVoici le rapport de présence de la séance suivante :\n\nCours : {{cours}}\nPromotion : {{promotion}}{{groupe}}\nDate : {{date}}, {{horaire}}\nSalle : {{salle}}\nEnseignant : {{enseignant}}\n\nInscrits : {{inscrits}}\nPrésents : {{presents}}\nAbsents : {{absents}}\nTaux de présence : {{taux}}\n\nÉtudiants absents :\n{{liste_absents}}\n\nArrivées en retard (plus de 15 min) :\n{{liste_retards}}\n\n{{signature}}"}};
+const TLBL={change:'Changement de séance',absence:'Justificatif d’absence',report:'Rapport à la scolarité'};
+const FLBL={salle:'Salle',enseignant:'Enseignant',emailEns:'Email enseignant',debut:'Début',fin:'Fin'};
+let settings=null,eWeek=[],rosterCache=null,ePrev=null;
+async function loadSettings(){if(settings)return settings;const r=await get('admin/settings');settings=r.ok?r.settings:{scolariteEmail:'',signature:SIGN0,templates:{}};
+  $('sScol').value=settings.scolariteEmail||'';$('sSign').value=settings.signature||SIGN0;
+  $('tplBox').innerHTML=Object.keys(TPL0).map(k=>{const t={...TPL0[k],...(settings.templates[k]||{})};return `<div style="margin-top:16px"><b style="color:var(--main)">${TLBL[k]}</b><label>Objet</label><input data-ts="${k}" value="${esc(t.subject)}"><label>Message</label><textarea data-tb="${k}" rows="10">${esc(t.body)}</textarea></div>`;}).join('');
+  return settings;}
+const tpl=k=>({...TPL0[k],...(settings.templates[k]||{})});
+async function rosters(){if(rosterCache)return rosterCache;const r=await get('admin/promos?full=1');rosterCache={};(r.promos||[]).forEach(p=>rosterCache[p.name]=p.students||[]);return rosterCache;}
+const ended=c=>new Date(c.date+'T'+c.fin+':00')<=new Date();
+const lastChange=c=>(c.history||[]).map(h=>h.at).sort().pop();
+function mailItems(){
+  const f=$('ePromo').value,showDone=$('eDone').checked,out=[];
+  for(const c of eWeek.filter(c=>(!f||c.promotion===f)&&!EXT.test(c.cours))){
+    const lc=lastChange(c),m=c.mails||{};
+    if(lc)out.push({c,type:'change',done:m.change&&m.change>=lc,when:lc});
+    if(ended(c)&&c.expected){out.push({c,type:'report',done:!!m.report});if(c.expected-c.present>0)out.push({c,type:'absence',done:!!m.absence,n:c.expected-c.present});}
+  }
+  return out.filter(x=>showDone||!x.done).sort((a,b)=>(a.c.date+a.c.debut).localeCompare(b.c.date+b.c.debut));
+}
+async function loadEmails(){
+  await loadSettings();const monday=mondayOf($('eWeek').value||new Date().toISOString().slice(0,10));$('eWeek').value=monday;
+  $('eList').innerHTML='<p class="muted">Chargement…</p>';const r=await get('admin/week?monday='+monday);eWeek=r.ok?r.courses:[];renderEmails();}
+function renderEmails(){
+  const items=mailItems();
+  $('eList').innerHTML=items.length?items.map((x,i)=>`<div class="mail"><span class="t" style="color:${x.type==='change'?'#c56a12':x.type==='absence'?'var(--red)':'var(--main)'}">${TLBL[x.type]}</span>
+    <div><b>${esc(x.c.cours)}</b> · ${esc(x.c.promotion)}${x.c.groupe?' · '+esc(x.c.groupe):''}<br><span class="muted">${fmtD(x.c.date)} · ${x.c.debut}–${x.c.fin}${x.type==='absence'?` · ${x.n} étudiant(s) absent(s)`:''}${x.type==='report'?` · ${x.c.present}/${x.c.expected} présents`:''}${x.done?' · <span class="done">déjà envoyé</span>':''}</span></div>
+    <div class="row"><button class="small" data-pv="${i}">Préparer l’email</button><button class="ghost small" data-mk="${i}">${x.done?'Marquer à envoyer':'Marquer comme envoyé'}</button></div></div>`).join('')
+    :'<p class="muted">Rien à préparer pour cette semaine. Les emails apparaissent ici quand une séance est modifiée (salle, horaire, enseignant) et après la fin de chaque cours.</p>';
+  window.__eItems=items;
+}
+const fill=(t,v)=>t.replace(/\{\{(\w+)\}\}/g,(m,k)=>k in v?v[k]:m);
+async function buildMail(x){
+  const c=x.c,st=(await rosters())[c.promotion]||[];
+  const v={cours:c.cours,promotion:c.promotion,groupe:c.groupe?' – '+c.groupe:'',date:new Date(c.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),horaire:`${c.debut}–${c.fin}`,salle:c.salle||'à préciser',enseignant:c.enseignant||'à préciser',signature:$('sSign').value||SIGN0,changements:'',inscrits:'',presents:'',absents:'',taux:'',liste_absents:'',liste_retards:''};
+  let to=[],bcc=[];
+  if(x.type==='change'){
+    const since=(c.mails||{}).change||'';const ch={};for(const h of (c.history||[]).filter(h=>h.at>since))for(const d of h.changes){ch[d.field]=ch[d.field]||{from:d.from};ch[d.field].to=d.to;}
+    v.changements=Object.entries(ch).filter(([k,d])=>d.from!==d.to).map(([k,d])=>`${FLBL[k]||k} : ${d.from||'—'} → ${d.to||'—'}`).join('\n');
+    if(c.emailEns)to=[c.emailEns];bcc=st.map(s=>s.email);
+  } else {
+    const r=await get('admin/attendance?id='+encodeURIComponent(c.id));const rows=r.ok?r.rows:[];const by=new Map(rows.map(a=>[a.email,a]));
+    const abs=st.filter(s=>!by.has(s.email)),late=st.filter(s=>{const a=by.get(s.email);return a&&!a.manual&&new Date(a.at)-startOf(c)>15*60000;});
+    const p=st.length-abs.length;
+    Object.assign(v,{inscrits:st.length,presents:p,absents:abs.length,taux:st.length?Math.round(p/st.length*100)+' %':'—',
+      liste_absents:abs.map(s=>`- ${s.nom} ${s.prenom} (${s.email})`).join('\n')||'Aucun',liste_retards:late.map(s=>`- ${s.nom} ${s.prenom} (${fmtT(by.get(s.email).at)})`).join('\n')||'Aucune'});
+    if(x.type==='report')to=($('sScol').value||'').split(/[,;\s]+/).filter(Boolean);else bcc=abs.map(s=>s.email);
+  }
+  const t=tpl(x.type);return {x,to,bcc,subject:fill(t.subject,v),body:fill(t.body,v)};
+}
+async function showMail(i){
+  const m=await buildMail(window.__eItems[i]);ePrev=m;
+  const warn=m.x.type==='report'&&!m.to.length?'<p class="err">Ajoutez l’email du gestionnaire de scolarité dans « Paramètres » ci-dessous.</p>':m.x.type==='change'&&!m.bcc.length?'<p class="err">Aucune liste d’étudiants pour cette promotion.</p>':'';
+  $('ePrev2').innerHTML=`<div class="pv"><div class="row" style="justify-content:space-between"><b style="color:var(--main)">${TLBL[m.x.type]} · brouillon</b><button class="ghost small" id="pvClose">Fermer</button></div>${warn}
+   <p class="muted" style="margin:10px 0 0"><b>À :</b> ${esc(m.to.join('; ')||'—')}<br><b>Cci (${m.bcc.length}) :</b> ${m.bcc.length?esc(m.bcc.slice(0,6).join('; '))+(m.bcc.length>6?' …':''):'—'}<br><b>Objet :</b> ${esc(m.subject)}</p><pre>${esc(m.body)}</pre>
+   <div class="row" style="margin-top:12px"><a class="btn small" id="pvOpen" target="_blank">Ouvrir le brouillon dans Outlook</a><button class="ghost small" id="pvCopyTo">Copier les destinataires Cci</button><button class="ghost small" id="pvCopy">Copier le message</button><span class="muted" id="pvMsg"></span></div>
+   <p class="muted" style="margin:8px 0 0">Le brouillon s’ouvre dans Outlook sans être envoyé. Vérifiez les destinataires avant de cliquer sur Envoyer, puis revenez cliquer sur « Marquer comme envoyé ».</p></div>`;
+  const q=new URLSearchParams({to:m.to.join(';'),subject:m.subject,body:m.body});if(m.bcc.length)q.set('bcc',m.bcc.join(';'));
+  $('pvOpen').href='https://outlook.office.com/mail/deeplink/compose?'+q.toString().replace(/\+/g,'%20');
+  $('pvClose').onclick=()=>{$('ePrev2').innerHTML='';};
+  const cp=async(t,msg)=>{try{await navigator.clipboard.writeText(t);$('pvMsg').textContent=msg;}catch(e){$('pvMsg').textContent='Copie impossible : sélectionnez le texte à la main.';}};
+  $('pvCopyTo').onclick=()=>cp(m.bcc.join('; '),'Destinataires copiés.');$('pvCopy').onclick=()=>cp(`${m.subject}\n\n${m.body}`,'Message copié.');
+  $('ePrev2').scrollIntoView({behavior:'smooth'});
+}
+$('eList').addEventListener('click',async e=>{const p=e.target.closest('button[data-pv]');if(p)return showMail(+p.dataset.pv);
+  const k=e.target.closest('button[data-mk]');if(!k)return;const x=window.__eItems[+k.dataset.mk];k.disabled=true;
+  const r=await post('admin/mailmark',{id:x.c.id,type:x.type,undo:x.done});if(r.ok){x.c.mails=r.mails;renderEmails();}});
+$('ePromo').onchange=renderEmails;$('eDone').onchange=renderEmails;$('eWeek').onchange=loadEmails;
+$('ePrev').onclick=()=>{$('eWeek').value=addDays(mondayOf($('eWeek').value),-7);loadEmails();};
+$('eNext').onclick=()=>{$('eWeek').value=addDays(mondayOf($('eWeek').value),7);loadEmails();};
+$('sSave').onclick=async()=>{const r=await post('admin/settings',{scolariteEmail:$('sScol').value.trim(),signature:$('sSign').value});if(r.ok)settings=r.settings;$('sMsg').textContent=r.ok?'Enregistré.':r.error;};
+$('tSave').onclick=async()=>{const t={};Object.keys(TPL0).forEach(k=>t[k]={subject:document.querySelector(`[data-ts=${k}]`).value,body:document.querySelector(`[data-tb=${k}]`).value});
+  const r=await post('admin/settings',{templates:t});if(r.ok)settings=r.settings;$('tMsg').textContent=r.ok?'Modèles enregistrés.':r.error;};
+$('tReset').onclick=()=>{Object.keys(TPL0).forEach(k=>{document.querySelector(`[data-ts=${k}]`).value=TPL0[k].subject;document.querySelector(`[data-tb=${k}]`).value=TPL0[k].body;});$('tMsg').textContent='Modèles par défaut rétablis : cliquez sur Enregistrer pour les garder.';};
+
+// ---------- KPIs SCOLARITÉ ----------
+let kData=null;
+function kPreset(k){
+  const t=new Date().toISOString().slice(0,10),m=mondayOf(t);let a,b=t;
+  if(k==='week')a=m;else if(k==='last'){a=addDays(m,-7);b=addDays(m,-1);}else if(k==='month')a=t.slice(0,8)+'01';
+  else{const y=+t.slice(0,4),mo=+t.slice(5,7);a=mo>=9?`${y}-09-01`:mo>=2?`${y}-02-01`:`${y-1}-09-01`;}
+  $('kFrom').value=a;$('kTo').value=b;document.querySelectorAll('#kPresets button').forEach(x=>x.classList.toggle('on',x.dataset.k===k));loadKpis();
+}
+$('kPresets').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(b)kPreset(b.dataset.k);});
+$('kGo').onclick=()=>{document.querySelectorAll('#kPresets button').forEach(x=>x.classList.remove('on'));loadKpis();};
+$('kThr').onchange=()=>kData&&renderKpis();
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const barH=r=>`<div class="bar"><i class="${r<70?'vlo':r<85?'lo':''}" style="width:${r}%"></i></div>`;
+async function loadKpis(){
+  $('kSum').innerHTML='<p class="muted" style="margin:0">Calcul en cours…</p>';
+  const r=await get(`admin/kpis?from=${$('kFrom').value}&to=${$('kTo').value}`);
+  if(!r.ok){$('kSum').innerHTML=`<p class="err" style="margin:0">${esc(r.error)}</p>`;return;}
+  kData=r;renderKpis();
+}
+function renderKpis(){
+  const {sessions,students,promos}=kData;const E=sessions.reduce((s,x)=>s+x.expected,0),P=sessions.reduce((s,x)=>s+x.present,0);
+  const thr=+$('kThr').value||0,risk=students.filter(s=>s.absences/s.seances*100>=thr);
+  const k=(v,l)=>`<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`;
+  $('kSum').innerHTML=sessions.length?`<div class="kpis">${k(pct(P,E)+' %','taux de présence global')}${k(sessions.length,'séances passées')}${k(E-P,'absences au total')}${k(risk.length,`étudiants à ${thr} % d’absences ou plus`)}</div>`
+    :`<p class="muted" style="margin:0">Aucune séance passée sur cette période pour les promotions qui ont une liste d’étudiants${promos.length?'':' (aucune liste enregistrée pour l’instant)'}.</p>`;
+  const byP={};sessions.forEach(x=>{const o=byP[x.promotion]=byP[x.promotion]||{n:0,e:0,p:0};o.n++;o.e+=x.expected;o.p+=x.present;});
+  const rowsP=PROMOS.filter(p=>byP[p]).map(p=>({name:p,n:byP[p].n,e:byP[p].e,pr:byP[p].p,r:pct(byP[p].p,byP[p].e)}));
+  $('kPromo').innerHTML=`<thead><tr><th>Promotion</th><th>Séances</th><th>Présences attendues</th><th>Présents</th><th>Absents</th><th>Taux</th><th></th></tr></thead><tbody>${rowsP.map(x=>`<tr><td><b>${x.name}</b></td><td>${x.n}</td><td>${x.e}</td><td>${x.pr}</td><td>${x.e-x.pr}</td><td><b>${x.r} %</b></td><td style="width:30%">${barH(x.r)}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">—</td></tr>'}</tbody>`;
+  const byW={};sessions.forEach(x=>{const w=mondayOf(x.date),o=byW[w]=byW[w]||{e:0,p:0,n:0};o.n++;o.e+=x.expected;o.p+=x.present;});
+  $('kWeeks').innerHTML=`<thead><tr><th>Semaine du</th><th>Séances</th><th>Taux</th><th></th></tr></thead><tbody>${Object.keys(byW).sort().map(w=>{const o=byW[w],r=pct(o.p,o.e);return `<tr><td>${fmtD(w)}</td><td>${o.n}</td><td><b>${r} %</b></td><td style="width:50%">${barH(r)}</td></tr>`;}).join('')||'<tr><td colspan="4" class="muted">—</td></tr>'}</tbody>`;
+  const low=[...sessions].sort((a,b)=>a.present/a.expected-b.present/b.expected).slice(0,10);
+  $('kLow').innerHTML=`<thead><tr><th>Date</th><th>Promotion</th><th>Cours</th><th>Enseignant</th><th>Présents</th><th>Taux</th></tr></thead><tbody>${low.map(x=>`<tr><td>${fmtD(x.date)} ${x.debut}</td><td>${esc(x.promotion)}${x.groupe?' · '+esc(x.groupe):''}</td><td>${esc(x.cours)}</td><td>${esc(x.enseignant||'')}</td><td>${x.present}/${x.expected}</td><td><b>${pct(x.present,x.expected)} %</b></td></tr>`).join('')||'<tr><td colspan="6" class="muted">—</td></tr>'}</tbody>`;
+  $('kStud').innerHTML=`<thead><tr><th>Étudiant</th><th>Promotion</th><th>Email</th><th>Séances</th><th>Absences</th><th>Taux d’absence</th></tr></thead><tbody>${risk.map(s=>`<tr><td><b>${esc(s.nom)}</b> ${esc(s.prenom)}</td><td>${esc(s.promotion)}</td><td>${esc(s.email)}</td><td>${s.seances}</td><td>${s.absences}</td><td><b class="${s.absences/s.seances>=.3?'c-a':''}" style="cursor:default">${pct(s.absences,s.seances)} %</b></td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucun étudiant au-dessus du seuil.</td></tr>'}</tbody>`;
+}
+$('kExport').onclick=()=>{if(!kData)return;const ws=[];
+  const wb=XLSX.utils.book_new(),add=(n,h,d)=>{const s=XLSX.utils.aoa_to_sheet([h,...d]);s['!cols']=h.map(x=>({wch:Math.max(12,x.length+4)}));XLSX.utils.book_append_sheet(wb,s,n);};
+  const byP={};kData.sessions.forEach(x=>{const o=byP[x.promotion]=byP[x.promotion]||{n:0,e:0,p:0};o.n++;o.e+=x.expected;o.p+=x.present;});
+  add('Par promotion',['Promotion','Séances','Présences attendues','Présents','Absents','Taux (%)'],PROMOS.filter(p=>byP[p]).map(p=>[p,byP[p].n,byP[p].e,byP[p].p,byP[p].e-byP[p].p,pct(byP[p].p,byP[p].e)]));
+  add('Séances',['Date','Début','Fin','Promotion','Groupe','Cours','Enseignant','Inscrits','Présents','Absents','Taux (%)'],kData.sessions.map(x=>[x.date,x.debut,x.fin,x.promotion,x.groupe||'',x.cours,x.enseignant||'',x.expected,x.present,x.expected-x.present,pct(x.present,x.expected)]));
+  add('Étudiants',['Nom','Prénom','Email','Promotion','Séances','Absences','Taux d’absence (%)'],kData.students.map(s=>[s.nom,s.prenom,s.email,s.promotion,s.seances,s.absences,pct(s.absences,s.seances)]));
+  XLSX.writeFile(wb,`KPIs présence FMS ${kData.from} au ${kData.to}.xlsx`);};
+
 start();
 }
 </script>
