@@ -304,6 +304,28 @@ export default async (req) => {
       return json({ ok: true, rows: all, sessions });
     }
 
+    // Pointage manuel par l'administration (étudiant sans téléphone, oubli, justificatif)
+    if (route === "admin/mark" && req.method === "POST") {
+      const id = clean(body.id, 40), email = clean(body.email, 120).toLowerCase();
+      if (!(await getSession(id))) return fail("Séance introuvable.", 404);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("Adresse email invalide.");
+      const record = { session: id, name: clean(body.name, 80) || email, email, at: new Date().toISOString(), manual: true, note: clean(body.note, 120) };
+      await s.setJSON(`checkins/${id}/${email}`, record, { onlyIfNew: true });
+      return json({ ok: true });
+    }
+    // Rapport de présence d'une promotion sur une semaine
+    if (route === "admin/report" && req.method === "GET") {
+      const promo = clean(url.searchParams.get("promo"), 60);
+      const monday = mondayOf(clean(url.searchParams.get("monday"), 10) || new Date().toISOString().slice(0, 10));
+      const courses = (await getWeek(monday)).courses.filter((c) => c.promotion === promo);
+      const roster = (await s.get(`promos/${slug(promo)}`, { type: "json" }))?.students || [];
+      const att = {};
+      await Promise.all(courses.map(async (c) => {
+        att[c.id] = (await listJSON(`checkins/${c.id}/`)).map((r) => ({ email: r.email, name: r.name, at: r.at, manual: !!r.manual }));
+      }));
+      return json({ ok: true, monday, promo, courses, roster, att });
+    }
+
     return fail("Route inconnue.", 404);
   } catch (e) {
     console.error(e);
