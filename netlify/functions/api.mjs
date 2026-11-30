@@ -60,6 +60,35 @@ async function getSession(id) {
   if (!c) return null;
   return { ...c, name: c.cours, type: "Cours", open: c.open !== false, course: true };
 }
+const toMin = (t) => { const [a, b] = String(t).split(":").map(Number); return a * 60 + (b || 0); };
+const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+// Conflits : même salle, même enseignant ou même promotion sur un créneau qui se chevauche
+function conflicts(courses, c) {
+  const w = [], s0 = toMin(c.debut), e0 = toMin(c.fin);
+  for (const o of courses) {
+    if (o.id === c.id || o.date !== c.date || o.cancelled) continue;
+    if (!(toMin(o.debut) < e0 && s0 < toMin(o.fin))) continue;
+    if (c.salle && o.salle && norm(o.salle) === norm(c.salle)) w.push(`Salle ${c.salle} déjà occupée par ${o.promotion} (${o.cours}, ${o.debut}–${o.fin}).`);
+    if (c.enseignant && o.enseignant && norm(o.enseignant) === norm(c.enseignant)) w.push(`${c.enseignant} a déjà cours avec ${o.promotion} (${o.debut}–${o.fin}).`);
+    if (o.promotion === c.promotion && (!o.groupe || !c.groupe || o.groupe === c.groupe)) w.push(`${c.promotion} a déjà un cours sur ce créneau : ${o.cours} (${o.debut}–${o.fin}).`);
+  }
+  return w;
+}
+const newId = (date) => `${mondayOf(date)}.${randomBytes(6).toString("base64url").slice(0, 8)}`;
+const FIELDS = ["cours", "groupe", "date", "debut", "fin", "salle", "enseignant", "emailEns"];
+// Comptes : l'ADMIN_KEY est l'administrateur principal ; les autres comptes ont un code personnel (seule son empreinte est stockée)
+const codeHash = (code) => createHash("sha256").update(`${SECRET}:code:${code}`).digest("hex");
+async function getUsers() { return ((await store().get("settings/users", { type: "json" })) || {}).users || []; }
+async function whoAmI(key) {
+  if (isAdmin(key)) return { id: "main", name: "Administrateur principal", role: "super", all: true, promos: [] };
+  if (!key || key.length < 8) return null;
+  const h = codeHash(key);
+  const u = (await getUsers()).find((x) => !x.disabled && x.codeHash && sameText(x.codeHash, h));
+  return u ? { id: u.id, name: u.name, role: u.role, all: u.role === "admin", promos: u.promos || [] } : null;
+}
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email || "", role: u.role, promos: u.promos || [], disabled: !!u.disabled, createdAt: u.createdAt, lastCodeAt: u.lastCodeAt });
+const ID_ROUTES = new Set(["admin/open", "admin/delete", "admin/remove-checkin", "admin/token", "admin/mark", "admin/course", "admin/course-delete", "admin/mailmark"]);
+const PROMO_ROUTES = new Set(["admin/report", "admin/publish", "admin/publish-mailed", "admin/copy-week", "admin/course-create", "admin/promos"]);
 async function rosterMap() {
   const out = {};
   for (const p of await listJSON("promos/")) out[p.name] = new Set(p.students.map((x) => x.email));
@@ -117,7 +146,7 @@ export default async (req) => {
       for (let i = 0; i < SLOTS_OK; i++) if (sameText(body.t || "", tokenFor(id, slot - i))) fresh = true;
       if (!fresh) return fail("Ce QR code a expiré. Scannez le QR code affiché en ce moment dans la salle.", 410);
       const ts = Date.now();
-      return json({ ok: true, pass: passFor(id, device, ts), ts, session: { name: ses.name, type: ses.type, date: ses.date, promotion: ses.promotion || "", debut: ses.debut || "", fin: ses.fin || "" } });
+      return json({ ok: true, pass: passFor(id, device, ts), ts, campus: { lat: CAMPUS_LAT, lng: CAMPUS_LNG, radius: RADIUS_M }, session: { name: ses.name, type: ses.type, date: ses.date, promotion: ses.promotion || "", debut: ses.debut || "", fin: ses.fin || "" } });
     }
 
     if (route === "checkin" && req.method === "POST") {
@@ -146,7 +175,7 @@ export default async (req) => {
       const byEmail = await s.setJSON(`checkins/${id}/${email}`, record, { onlyIfNew: true });
       if (!byEmail.modified) {
         const prev = await s.get(`checkins/${id}/${email}`, { type: "json" });
-        return json({ ok: true, already: true, at: prev?.at, name: prev?.name || name });
+        return json({ ok: true, already: true, at: prev?.at, name: prev?.name || name, distance_m: prev?.distance_m, onCampus: prev?.distance_m != null });
       }
       const byDevice = await s.setJSON(`devices/${id}/${device}`, { email }, { onlyIfNew: true });
       if (!byDevice.modified) {
@@ -156,12 +185,71 @@ export default async (req) => {
           return fail("Ce téléphone a déjà servi à pointer une autre personne pour cette séance.", 409);
         }
       }
-      return json({ ok: true, at: record.at, name });
+      return json({ ok: true, at: record.at, name, distance_m: record.distance_m, onCampus: true });
+    }
+
+    // ---------- Planning publié (consultation libre, sans données d'étudiants) ----------
+    if (route === "public/week" && req.method === "GET") {
+      const promo = clean(url.searchParams.get("promo"), 60);
+      const monday = mondayOf(clean(url.searchParams.get("monday"), 10) || new Date().toISOString().slice(0, 10));
+      const courses = (await getWeek(monday)).courses
+        .filter((c) => c.promotion === promo && c.status !== "draft")
+        .map((c) => ({ date: c.date, debut: c.debut, fin: c.fin, cours: c.cours, groupe: c.groupe, salle: c.salle, enseignant: c.enseignant, cancelled: !!c.cancelled }));
+      const colors = ((await s.get("settings/refs", { type: "json" })) || {}).colors || {};
+      return json({ ok: true, monday, promo, courses, colors, at: new Date().toISOString() });
     }
 
     // ---------- Administration ----------
-    if (!isAdmin(key)) return fail("Code administrateur incorrect.", 401);
-    if (route === "admin/check") return json({ ok: true });
+    const me = await whoAmI(key);
+    if (!me) return fail("Code d'accès incorrect.", 401);
+    const can = (promo) => me.all || me.promos.includes(promo);
+    if (route === "admin/check") return json({ ok: true, me: { name: me.name, role: me.role, promos: me.all ? null : me.promos } });
+    // Chaque compte n'agit que sur les séances et promotions dont il est responsable
+    if (ID_ROUTES.has(route) || (route === "admin/attendance" && url.searchParams.get("id"))) {
+      const ses = await getSession(clean(body.id || url.searchParams.get("id"), 40));
+      if (ses && !(ses.course ? can(ses.promotion) : me.all)) return fail("Vous n'avez pas accès à cette séance.", 403);
+    }
+    if (PROMO_ROUTES.has(route) && req.method === "POST" || route === "admin/report") {
+      const p = clean(body.promotion || body.name || url.searchParams.get("promo"), 60);
+      if (p && !can(p)) return fail(`Vous n'avez pas accès à la promotion ${p}.`, 403);
+    }
+    const ALL_ONLY = ["admin/sessions", "admin/settings"];
+    if ((ALL_ONLY.includes(route) && req.method === "POST") || (route === "admin/sessions" && !me.all) || (route === "admin/attendance" && !url.searchParams.get("id") && !me.all))
+      return fail("Réservé aux administrateurs.", 403);
+
+    // Gestion des accès (administrateur principal uniquement)
+    if (route.startsWith("admin/users")) {
+      if (me.role !== "super") return fail("Réservé à l'administrateur principal.", 403);
+      const users = await getUsers();
+      const save = async (list) => s.setJSON("settings/users", { users: list });
+      const normU = (b) => ({ name: clean(b.name, 80), email: clean(b.email, 120).toLowerCase(), role: b.role === "admin" ? "admin" : "responsable", promos: (Array.isArray(b.promos) ? b.promos : []).map((x) => clean(x, 60)).filter(Boolean) });
+      if (route === "admin/users" && req.method === "GET") return json({ ok: true, users: users.map(publicUser) });
+      if (route === "admin/users" && req.method === "POST") {
+        const u = normU(body);
+        if (!u.name) return fail("Indiquez le nom de la personne.");
+        if (u.role === "responsable" && !u.promos.length) return fail("Choisissez au moins une promotion.");
+        const code = randomBytes(9).toString("base64url");
+        const now = new Date().toISOString();
+        users.push({ id: randomBytes(6).toString("base64url"), ...u, codeHash: codeHash(code), createdAt: now, lastCodeAt: now });
+        await save(users);
+        return json({ ok: true, code, users: users.map(publicUser) });
+      }
+      if (route === "admin/users-update" && req.method === "POST") {
+        const u = users.find((x) => x.id === clean(body.id, 20));
+        if (!u) return fail("Compte introuvable.", 404);
+        let code;
+        if (body.resetCode) { code = randomBytes(9).toString("base64url"); u.codeHash = codeHash(code); u.lastCodeAt = new Date().toISOString(); }
+        else if ("disabled" in body) u.disabled = !!body.disabled;
+        else { const n = normU(body); if (!n.name) return fail("Indiquez le nom de la personne."); if (n.role === "responsable" && !n.promos.length) return fail("Choisissez au moins une promotion."); Object.assign(u, n); }
+        await save(users);
+        return json({ ok: true, code, users: users.map(publicUser) });
+      }
+      if (route === "admin/users-delete" && req.method === "POST") {
+        await save(users.filter((x) => x.id !== clean(body.id, 20)));
+        return json({ ok: true, users: users.filter((x) => x.id !== clean(body.id, 20)).map(publicUser) });
+      }
+      return fail("Route inconnue.", 404);
+    }
 
     // Événements ponctuels
     if (route === "admin/sessions" && req.method === "GET") {
@@ -214,7 +302,7 @@ export default async (req) => {
 
     // Promotions et listes d'étudiants
     if (route === "admin/promos" && req.method === "GET") {
-      const list = await listJSON("promos/");
+      const list = (await listJSON("promos/")).filter((p) => can(p.name));
       return json({ ok: true, promos: list.map((p) => ({ name: p.name, count: p.students.length, updatedAt: p.updatedAt, students: url.searchParams.get("full") ? p.students : undefined })) });
     }
     if (route === "admin/promos" && req.method === "POST") {
@@ -231,7 +319,7 @@ export default async (req) => {
 
     // Planning
     if (route === "admin/import" && req.method === "POST") {
-      const incoming = (Array.isArray(body.courses) ? body.courses : []).map(normCourse).filter(Boolean);
+      const incoming = (Array.isArray(body.courses) ? body.courses : []).map(normCourse).filter((c) => c && can(c.promotion));
       if (!incoming.length) return fail("Aucun cours valide à importer.");
       const byWeek = new Map();
       const ids0 = new Set();
@@ -248,20 +336,20 @@ export default async (req) => {
         const wk = await getWeek(monday);
         const promos = new Set(list.map((c) => c.promotion));
         const old = new Map(wk.courses.map((c) => [c.id, c]));
-        const keep = wk.courses.filter((c) => !promos.has(c.promotion));
+        const keep = wk.courses.filter((c) => !promos.has(c.promotion) || c.manual);
         for (const c of list) {
           const prev = old.get(c.id);
           if (prev) {
             updated++;
             // les modifications faites à la main dans l'outil sont prioritaires sur le fichier
             const edited = new Set((prev.history || []).flatMap((h) => h.changes.map((x) => x.field)));
-            const merged = { ...c, open: prev.open, history: prev.history };
+            const merged = { ...c, open: prev.open, history: prev.history, mails: prev.mails, status: prev.status, cancelled: prev.cancelled };
             for (const f of ["salle", "enseignant", "emailEns", "debut", "fin"]) if (edited.has(f) || !c[f]) merged[f] = prev[f] || c[f];
             keep.push(merged);
           } else { created++; keep.push({ ...c, open: true }); }
         }
         const ids = new Set(list.map((c) => c.id));
-        removed += wk.courses.filter((c) => promos.has(c.promotion) && !ids.has(c.id)).length;
+        removed += wk.courses.filter((c) => promos.has(c.promotion) && !c.manual && !ids.has(c.id)).length;
         keep.sort((a, b) => (a.date + a.debut + a.promotion).localeCompare(b.date + b.debut + b.promotion));
         await s.setJSON(`weeks/${monday}`, { monday, courses: keep, updatedAt: new Date().toISOString() });
       }
@@ -279,13 +367,15 @@ export default async (req) => {
         inList[id] = inList[id] || [];
         inList[id].push(email);
       }
+      wk.courses = wk.courses.filter((c) => can(c.promotion));
+      wk.published = Object.fromEntries(Object.entries(wk.published || {}).filter(([p]) => can(p)));
       wk.courses.forEach((c) => {
         const r = rosters[c.promotion];
         c.count = counts[c.id] || 0;
         c.expected = r ? r.size : 0;
         c.present = r ? (inList[c.id] || []).filter((e) => r.has(e)).length : c.count;
       });
-      return json({ ok: true, monday, courses: wk.courses });
+      return json({ ok: true, monday, courses: wk.courses, published: wk.published || {} });
     }
     if (route === "admin/course" && req.method === "POST") {
       const id = clean(body.id, 40), m = id.match(COURSE_ID);
@@ -293,15 +383,119 @@ export default async (req) => {
       const wk = await getWeek(m[1]);
       const c = wk.courses.find((x) => x.id === id);
       if (!c) return fail("Cours introuvable.", 404);
-      const before = { salle: c.salle, enseignant: c.enseignant, emailEns: c.emailEns, debut: c.debut, fin: c.fin };
-      for (const f of ["salle", "enseignant", "emailEns", "debut", "fin"]) if (f in body) c[f] = f === "emailEns" ? clean(body[f], 200).toLowerCase() : clean(body[f], 120);
-      if (!isTime(c.debut) || !isTime(c.fin)) return fail("Horaire invalide (format HH:MM).");
-      const changes = Object.keys(before).filter((k) => before[k] !== c[k]).map((k) => ({ field: k, from: before[k] || "", to: c[k] || "" }));
-      if (changes.length) {
-        c.history = [...(c.history || []), { at: new Date().toISOString(), changes }].slice(-20);
+      const before = Object.fromEntries(FIELDS.map((f) => [f, c[f] || ""]));
+      const next = { ...c };
+      for (const f of FIELDS) if (f in body) next[f] = f === "emailEns" ? clean(body[f], 200).toLowerCase() : clean(body[f], f === "cours" ? 200 : 120);
+      if (!isDate(next.date) || !isTime(next.debut) || !isTime(next.fin) || next.debut >= next.fin) return fail("Date ou horaire invalide (l'heure de fin doit suivre l'heure de début).");
+      if (!next.cours) return fail("Indiquez le nom du cours.");
+      const changes = FIELDS.filter((k) => before[k] !== (next[k] || "")).map((k) => ({ field: k, from: before[k], to: next[k] || "" }));
+      if (!changes.length) return json({ ok: true, course: c, changes, warnings: [] });
+      // l'historique (et donc l'email de changement) ne concerne que les séances déjà publiées
+      if (c.status !== "draft") next.history = [...(c.history || []), { at: new Date().toISOString(), by: me.name, changes }].slice(-20);
+      const newMonday = mondayOf(next.date);
+      let target = wk;
+      if (newMonday !== m[1]) {
+        if ((await s.list({ prefix: `checkins/${id}/` })).blobs.length) return fail("Des étudiants ont déjà pointé à cette séance : elle ne peut plus changer de semaine.");
+        next.id = newId(next.date);
+        wk.courses = wk.courses.filter((x) => x.id !== id);
         await s.setJSON(`weeks/${m[1]}`, wk);
+        target = await getWeek(newMonday);
+        target.courses.push(next);
+      } else wk.courses[wk.courses.indexOf(c)] = next;
+      target.courses.sort((a, b) => (a.date + a.debut + a.promotion).localeCompare(b.date + b.debut + b.promotion));
+      await s.setJSON(`weeks/${newMonday}`, target);
+      return json({ ok: true, course: next, changes, warnings: conflicts(target.courses, next) });
+    }
+    // Saisie directe d'un cours sur la plateforme (brouillon jusqu'à la publication)
+    if (route === "admin/course-create" && req.method === "POST") {
+      const c = normCourse(body);
+      if (!c) return fail("Renseignez au moins la promotion, le cours, la date et l'horaire.");
+      if (c.debut >= c.fin) return fail("L'heure de fin doit suivre l'heure de début.");
+      Object.assign(c, { id: newId(c.date), open: true, status: "draft", manual: true, createdAt: new Date().toISOString(), createdBy: me.name });
+      const monday = mondayOf(c.date), wk = await getWeek(monday);
+      wk.courses.push(c);
+      wk.courses.sort((a, b) => (a.date + a.debut + a.promotion).localeCompare(b.date + b.debut + b.promotion));
+      await s.setJSON(`weeks/${monday}`, wk);
+      return json({ ok: true, course: c, warnings: conflicts(wk.courses, c) });
+    }
+    // Suppression : un brouillon disparaît, une séance publiée est marquée annulée (pour prévenir les étudiants)
+    if (route === "admin/course-delete" && req.method === "POST") {
+      const id = clean(body.id, 40), m = id.match(COURSE_ID);
+      if (!m) return fail("Cours introuvable.", 404);
+      const wk = await getWeek(m[1]);
+      const c = wk.courses.find((x) => x.id === id);
+      if (!c) return fail("Cours introuvable.", 404);
+      if (c.status === "draft") wk.courses = wk.courses.filter((x) => x.id !== id);
+      else if (body.restore) { c.cancelled = false; c.history = [...(c.history || []), { at: new Date().toISOString(), by: me.name, changes: [{ field: "statut", from: "annulée", to: "rétablie" }] }].slice(-20); }
+      else { c.cancelled = true; c.open = false; c.history = [...(c.history || []), { at: new Date().toISOString(), by: me.name, changes: [{ field: "statut", from: "prévue", to: "annulée" }] }].slice(-20); }
+      await s.setJSON(`weeks/${m[1]}`, wk);
+      return json({ ok: true, removed: c.status === "draft" });
+    }
+    // Publication de la semaine d'une promotion
+    if (route === "admin/publish" && req.method === "POST") {
+      const promo = clean(body.promotion, 60), monday = mondayOf(clean(body.monday, 10));
+      const wk = await getWeek(monday);
+      const at = new Date().toISOString();
+      let n = 0;
+      for (const c of wk.courses) if (c.promotion === promo && c.status === "draft") { c.status = "published"; c.publishedAt = at; n++; }
+      wk.published = { ...(wk.published || {}), [promo]: { at, by: me.name, mailed: null } };
+      await s.setJSON(`weeks/${monday}`, wk);
+      return json({ ok: true, published: n, at });
+    }
+    if (route === "admin/publish-mailed" && req.method === "POST") {
+      const promo = clean(body.promotion, 60), monday = mondayOf(clean(body.monday, 10));
+      const wk = await getWeek(monday);
+      if (!wk.published?.[promo]) return fail("Ce planning n'a pas encore été publié.");
+      wk.published[promo].mailed = body.undo ? null : new Date().toISOString();
+      await s.setJSON(`weeks/${monday}`, wk);
+      return json({ ok: true, published: wk.published });
+    }
+    // Copier la semaine précédente d'une promotion (en brouillon)
+    if (route === "admin/copy-week" && req.method === "POST") {
+      const promo = clean(body.promotion, 60), from = mondayOf(clean(body.from, 10)), to = mondayOf(clean(body.to, 10));
+      const src = (await getWeek(from)).courses.filter((c) => c.promotion === promo && !c.cancelled);
+      if (!src.length) return fail("Aucun cours à copier dans la semaine choisie.");
+      const wk = await getWeek(to);
+      const shift = Math.round((new Date(to) - new Date(from)) / 86400000);
+      for (const o of src) {
+        const d = new Date(o.date + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + shift);
+        const c = { date: d.toISOString().slice(0, 10), debut: o.debut, fin: o.fin, promotion: o.promotion, cours: o.cours, groupe: o.groupe || "", salle: o.salle || "", enseignant: o.enseignant || "", emailEns: o.emailEns || "" };
+        Object.assign(c, { id: newId(c.date), open: true, status: "draft", manual: true, createdAt: new Date().toISOString() });
+        wk.courses.push(c);
       }
-      return json({ ok: true, course: c, changes });
+      wk.courses.sort((a, b) => (a.date + a.debut + a.promotion).localeCompare(b.date + b.debut + b.promotion));
+      await s.setJSON(`weeks/${to}`, wk);
+      return json({ ok: true, copied: src.length });
+    }
+    // Listes de référence : salles et enseignants
+    if (route === "admin/refs" && req.method === "GET") {
+      return json({ ok: true, rooms: [], teachers: [], colors: {}, ...((await s.get("settings/refs", { type: "json" })) || {}) });
+    }
+    if (route === "admin/refs" && req.method === "POST") {
+      const cur = (await s.get("settings/refs", { type: "json" })) || { rooms: [], teachers: [] };
+      if (Array.isArray(body.rooms)) {
+        const seen = new Set();
+        cur.rooms = body.rooms.map((r) => clean(r, 60)).filter((r) => r && !seen.has(norm(r)) && seen.add(norm(r)));
+      }
+      if (Array.isArray(body.teachers)) {
+        const seen = new Set();
+        cur.teachers = body.teachers.map((t) => ({ nom: clean(t.nom, 120), email: clean(t.email, 200).toLowerCase() }))
+          .filter((t) => t.nom && !seen.has(norm(t.nom)) && seen.add(norm(t.nom)));
+      }
+      cur.updatedAt = new Date().toISOString();
+      await s.setJSON("settings/refs", cur);
+      return json({ ok: true, rooms: cur.rooms, teachers: cur.teachers, colors: cur.colors || {} });
+    }
+    // Couleur d'une matière sur le planning
+    if (route === "admin/color" && req.method === "POST") {
+      const key = clean(body.matiere, 120), color = clean(body.color, 7);
+      if (!key) return fail("Matière manquante.");
+      if (color && !/^#[0-9a-f]{6}$/i.test(color)) return fail("Couleur invalide.");
+      const cur = (await s.get("settings/refs", { type: "json" })) || { rooms: [], teachers: [] };
+      cur.colors = { ...(cur.colors || {}) };
+      if (color) cur.colors[key] = color.toLowerCase(); else delete cur.colors[key];
+      await s.setJSON("settings/refs", cur);
+      return json({ ok: true, colors: cur.colors });
     }
 
     // Présences
@@ -352,7 +546,7 @@ export default async (req) => {
       if ("scolariteEmail" in body) cur.scolariteEmail = clean(body.scolariteEmail, 300).toLowerCase();
       if ("signature" in body) cur.signature = String(body.signature || "").slice(0, 600);
       if (body.templates && typeof body.templates === "object") {
-        for (const k of ["change", "absence", "report"]) {
+        for (const k of ["change", "absence", "report", "publish", "teacher", "hours"]) {
           const t = body.templates[k];
           if (t) cur.templates[k] = { subject: String(t.subject || "").slice(0, 300), body: String(t.body || "").slice(0, 6000) };
         }
@@ -376,18 +570,21 @@ export default async (req) => {
       const from = clean(url.searchParams.get("from"), 10), to = clean(url.searchParams.get("to"), 10);
       if (!isDate(from) || !isDate(to) || from > to) return fail("Période invalide.");
       const now = Date.now();
-      const rosters = await listJSON("promos/");
+      const rosters = (await listJSON("promos/")).filter((p) => can(p.name));
       const byPromo = Object.fromEntries(rosters.map((p) => [p.name, p]));
       const { blobs } = await s.list({ prefix: "checkins/" });
       const present = {};
       for (const b of blobs) { const [, id, email] = b.key.split("/"); (present[id] = present[id] || new Set()).add(email); }
       const sessions = [];
+      const teaching = [];
       const studentAbs = {};
       for (let m = mondayOf(from), n = 0; m <= to && n < 40; n++) {
         for (const c of (await getWeek(m)).courses) {
-          if (c.date < from || c.date > to || /externship|internship|stage/i.test(c.cours)) continue;
+          if (!can(c.promotion) || c.date < from || c.date > to || c.cancelled || c.status === "draft" || /externship|internship|stage/i.test(c.cours)) continue;
           // séance déjà commencée (heure du Maroc)
           if (new Date(`${c.date}T${c.debut}:00${process.env.TZ_OFFSET || "+00:00"}`).getTime() > now) continue;
+          // heures enseignées : toutes les séances publiées, non annulées, déjà commencées
+          if (c.enseignant) teaching.push({ date: c.date, debut: c.debut, fin: c.fin, promotion: c.promotion, groupe: c.groupe, cours: c.cours, salle: c.salle, enseignant: c.enseignant, minutes: Math.max(0, toMin(c.fin) - toMin(c.debut)), pointages: (present[c.id] || new Set()).size });
           const roster = byPromo[c.promotion];
           if (!roster || !roster.students.length) continue;
           const got = present[c.id] || new Set();
@@ -403,7 +600,7 @@ export default async (req) => {
         const d = new Date(m + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 7); m = d.toISOString().slice(0, 10);
       }
       const students = Object.values(studentAbs).filter((x) => x.absences > 0).sort((a, b) => b.absences / b.seances - a.absences / a.seances || b.absences - a.absences);
-      return json({ ok: true, from, to, sessions, students, promos: rosters.map((p) => ({ name: p.name, count: p.students.length })) });
+      return json({ ok: true, from, to, sessions, students, teaching, promos: rosters.map((p) => ({ name: p.name, count: p.students.length })) });
     }
 
     return fail("Route inconnue.", 404);
