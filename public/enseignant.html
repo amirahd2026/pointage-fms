@@ -18,6 +18,9 @@ button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}</styl
 <div class="wrap">
   <div class="card" id="msg"><p class="muted" style="margin:0">Chargement…</p></div>
   <div id="app" hidden>
+    <div class="card" id="projCard"><h2 style="margin-top:0">Code de présence à projeter</h2>
+      <p class="muted" style="margin-top:-4px">Au début du cours, ouvrez cette page sur l’ordinateur de la salle et projetez-la : elle affiche le QR code et un code à 4 chiffres qui change chaque minute. Les étudiants scannent ou tapent le code. Le pointage ferme 15 minutes après le début du cours.</p>
+      <div class="row" id="projBtns"></div></div>
     <div class="card" style="overflow-x:auto">
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">Mon planning</h2>
         <div class="weeknav"><button class="ghost small" id="prev">‹ Semaine précédente</button><input type="date" id="week" style="width:auto"><button class="ghost small" id="next">Semaine suivante ›</button></div></div>
@@ -51,7 +54,9 @@ async function load(){
   const r=await fetch(`/api/me/teacher?e=${encodeURIComponent(e)}&t=${encodeURIComponent(t)}&monday=${monday}`,{cache:'no-store'}).then(r=>r.json()).catch(()=>({ok:false,error:'Erreur réseau.'}));
   if(!r.ok){$('msg').innerHTML=`<p class="err" style="margin:0">${esc(r.error)}</p>`;return;}
   try{localStorage.setItem('pt_ens',`/enseignant.html?e=${encodeURIComponent(e)}&t=${t}`);}catch(x){}
-  D=r;C.setColors(r.colors);$('title').textContent=r.name;$('whoS').textContent=r.email;$('msg').hidden=true;$('app').hidden=false;render();
+  D=r;C.setColors(r.colors);
+  {const td=C.today(),today=[...new Set(r.week.filter(c=>c.date===td&&!c.cancelled).map(c=>c.promotion))],ps=today.length?today:Object.keys(r.proj||{});
+   $('projBtns').innerHTML=ps.length?ps.map(p=>`<a class="btn" target="_blank" href="/projeter.html?promo=${encodeURIComponent(p)}&k=${encodeURIComponent(r.proj[p])}">Projeter le code · ${esc(p)}</a>`).join(''):'<span class="muted">Aucun cours cette semaine.</span>';}$('title').textContent=r.name;$('whoS').textContent=r.email;$('msg').hidden=true;$('app').hidden=false;render();
 }
 function render(){
   const monday=$('week').value,promos=[...new Set(D.week.map(c=>c.promotion))].sort();

@@ -51,6 +51,7 @@
 
   <div class="card" id="fatal" hidden><h2>Pointage impossible</h2><p class="err" id="fatalmsg" style="margin:0"></p></div>
 </div>
+<script>if(!new URLSearchParams(location.search).get('s'))location.replace('/code.html'+location.search);</script>
 <script>
 {
 const q=new URLSearchParams(location.search), id=q.get('s'), t=q.get('t');
@@ -110,7 +111,7 @@ $('f').addEventListener('submit',async e=>{
   clearInterval(timerId);$('f').hidden=true;$('ok').hidden=false;
   clearInterval(clockId);const when=r.at?fmtNow(new Date(r.at)):'';
   $('now').textContent=when;showLoc('ok','Sur le campus UM6P de Benguerir ✓ (position vérifiée)');
-  $('ok').textContent=r.already?`Vous étiez déjà enregistré(e) : ${r.name}, ${when.charAt(0).toLowerCase()+when.slice(1)}. Rien d'autre à faire.`:`Présence enregistrée pour ${r.name}, ${when.charAt(0).toLowerCase()+when.slice(1)}. Merci !`;
+  $('ok').textContent=r.already?`Votre présence a bien été marquée, bon cours ! (${r.name}, déjà enregistrée ${when.charAt(0).toLowerCase()+when.slice(1)})`:`Votre présence a bien été marquée, bon cours ! (${r.name}, ${when.charAt(0).toLowerCase()+when.slice(1)})`;
   if(r.portal){const u=`/etudiant.html?e=${encodeURIComponent(r.portal.e)}&t=${r.portal.t}`;try{localStorage.setItem('pt_me',u);}catch(x){}$('myLink').href=u;$('myLink').hidden=false;}
 });
 }

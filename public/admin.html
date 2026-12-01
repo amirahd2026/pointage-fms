@@ -152,6 +152,11 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
         <div style="overflow-x:auto;margin-top:12px"><table id="lTeach"></table></div>
       </div>
       <div class="card">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0">Liens de projection du code de présence (enseignants et délégués)</h2><button class="ghost small" id="lExportP">Exporter (Excel)</button></div>
+        <p class="muted">Un lien par promotion, à donner au délégué de classe (les enseignants ont déjà le bouton dans leur espace). Ouvert sur le projecteur, il affiche tout seul le QR code et le code à 4 chiffres de chaque cours de la promotion, de 10 minutes avant le début jusqu’à 15 minutes après. Personne de la scolarité n’a besoin de se déplacer.</p>
+        <div style="overflow-x:auto"><table id="lProj"></table></div>
+      </div>
+      <div class="card">
         <h2>Liens des étudiants d’une promotion</h2>
         <p class="muted" style="margin-top:-4px">Pour envoyer à chacun son lien sans attendre un pointage : exportez le fichier, puis faites un publipostage Outlook (Word › Publipostage › Messages électroniques) avec la colonne « Lien ».</p>
         <div class="row"><select id="lPromo" style="width:auto"></select><button class="small" id="lExportS">Exporter les liens de la promotion (Excel)</button><span class="muted" id="lMsg"></span></div>
@@ -1055,7 +1060,12 @@ $('dExport').onclick=()=>{if(!dData)return;const S=deanStats(),wb=XLSX.utils.boo
 // ---------- ESPACES PERSONNELS ----------
 let lLinks=[];
 const tLink=x=>`${location.origin}/enseignant.html?e=${encodeURIComponent(x.email)}&t=${x.t}`;
-async function loadLinks(){await loadSettings();const r=await get('admin/links?type=teacher');if(!r.ok){$('lTeach').innerHTML=`<tr><td class="err">${esc(r.error)}</td></tr>`;return;}lLinks=r.links;renderLinks();}
+const pLink=x=>`${location.origin}/projeter.html?promo=${encodeURIComponent(x.promo)}&k=${encodeURIComponent(x.k)}`;let pLinks=[];
+async function loadProj(){const r=await get('admin/links?type=projector');if(!r.ok)return;pLinks=r.links;
+  $('lProj').innerHTML=`<thead><tr><th>Promotion</th><th>Lien</th><th></th></tr></thead><tbody>${pLinks.map((x,i)=>`<tr><td><b>${esc(x.promo)}</b></td><td style="font-size:12px;word-break:break-all">${esc(pLink(x))}</td><td class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="ghost small" data-pc="${i}">Copier</button><a class="btn small" target="_blank" href="${esc(pLink(x))}">Ouvrir</a></td></tr>`).join('')}</tbody>`;}
+$('lProj').addEventListener('click',async e=>{const b=e.target.closest('[data-pc]');if(!b)return;const u=pLink(pLinks[+b.dataset.pc]);try{await navigator.clipboard.writeText(u);b.textContent='Copié ✓';}catch(er){prompt('Copiez le lien :',u);}});
+$('lExportP').onclick=()=>xlsx('Liens de projection FMS',['Promotion','Lien'],pLinks.map(x=>[x.promo,pLink(x)]));
+async function loadLinks(){await loadSettings();loadProj();const r=await get('admin/links?type=teacher');if(!r.ok){$('lTeach').innerHTML=`<tr><td class="err">${esc(r.error)}</td></tr>`;return;}lLinks=r.links;renderLinks();}
 function renderLinks(){const q=normTxt($('lSearch').value);const L=lLinks.filter(x=>!q||normTxt(x.nom+' '+x.email).includes(q));
   $('lTeach').innerHTML=`<thead><tr><th>Enseignant</th><th>Email</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.nom)}</b></td><td>${esc(x.email)}</td><td class="row" style="justify-content:flex-end"><button class="ghost small" data-lc="${esc(x.email)}">Copier le lien</button><a class="btn ghost small" href="${esc(tLink(x))}" target="_blank">Ouvrir</a><button class="small" data-lm="${esc(x.email)}">Préparer l’email</button></td></tr>`).join('')||'<tr><td colspan="3" class="muted">Aucun enseignant avec email : ajoutez la liste dans « Salles et enseignants ».</td></tr>'}</tbody>`;}
 $('lSearch').oninput=renderLinks;

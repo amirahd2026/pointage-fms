@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#00543f">
+<title>Pointage de présence – FMS UM6P</title>
+<link rel="stylesheet" href="/style.css">
+<style>.wrap{max-width:560px}
+.codeIn{font-size:38px;letter-spacing:.35em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.fact{display:flex;gap:12px;align-items:flex-start;background:var(--cream);border-radius:14px;padding:12px 14px;margin-top:10px}
+.fact b{display:block;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.fact span{font-weight:600;color:var(--ink)}
+.fact.ok{background:#e6f4ea}.fact.ok span{color:#1f7a3a}
+.fact.ko{background:#fbe9e7}.fact.ko span{color:var(--red)}
+.fact.wait{background:#fff4e0}.fact.wait span{color:#a35a00}
+.queue{margin-top:14px}
+</style>
+</head>
+<body>
+<div class="logobar"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"></div>
+<div class="top"><div class="brand">UM6P · FMS · POINTAGE</div><h1>Pointage de présence</h1></div>
+<div class="wrap">
+  <div class="card">
+    <div class="fact" id="netBox"><span>📶</span><div><b>Connexion</b><span id="netTxt"></span></div></div>
+    <div class="fact" id="locBox"><span>📍</span><div><b>Localisation</b><span id="locTxt">Vérification de votre position…</span></div></div>
+    <form id="f" novalidate style="margin-top:16px">
+      <label for="code">Code affiché au tableau</label>
+      <input id="code" class="codeIn" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="0000">
+      <label for="name">Nom et prénom</label><input id="name" autocomplete="name">
+      <label for="email">Email UM6P</label><input id="email" type="email" autocomplete="email" placeholder="prenom.nom@um6p.ma">
+      <button id="go" type="submit" style="width:100%;margin-top:16px">Je suis présent(e)</button>
+      <p class="err" id="err"></p>
+    </form>
+    <p class="ok" id="ok" hidden></p>
+    <a class="btn ghost" id="myLink" href="/etudiant.html" hidden style="margin-top:14px;width:100%">Voir mon planning et mes présences</a>
+    <div class="queue" id="queue"></div>
+    <p class="muted" style="margin:14px 0 0;font-size:13px">Le code change chaque minute et n’est accepté que de 10 minutes avant le début du cours jusqu’à 15 minutes après. Seule votre distance au campus UM6P de Benguerir est enregistrée.</p>
+  </div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),q=new URLSearchParams(location.search);
+const Q='pt_queue',ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch(e){return d;}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+const me=ls.get('pt_who',{});if(me.name)$('name').value=me.name;if(me.email)$('email').value=me.email;
+if(q.get('code'))$('code').value=q.get('code').replace(/\D/g,'').slice(0,4);
+let device=ls.get('pt_device','');if(!device){device=(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+Date.now());ls.set('pt_device',device);}
+const CAMPUS={lat:32.2185,lng:-7.9370,radius:1500};
+function dist(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+const fmt=ms=>new Date(ms).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+function net(){const on=navigator.onLine;$('netBox').className='fact '+(on?'ok':'wait');$('netTxt').textContent=on?'Connecté':'Pas de réseau : votre pointage sera gardé sur ce téléphone et envoyé automatiquement dès que vous aurez du réseau.';}
+addEventListener('online',()=>{net();flush();});addEventListener('offline',net);net();
+let pos=null;
+function locate(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error('Votre navigateur ne permet pas la localisation.'));
+  navigator.geolocation.getCurrentPosition(p=>res(p.coords),e=>rej(new Error(e.code===1?'Autorisez la localisation dans les réglages du navigateur, puis réessayez.':'Position introuvable : réessayez à l’extérieur ou près d’une fenêtre.')),{enableHighAccuracy:true,timeout:25000,maximumAge:30000});});}
+async function checkLoc(){try{const c=await locate();pos={c,t:Date.now()};const d=dist(c.latitude,c.longitude,CAMPUS.lat,CAMPUS.lng),onC=d-Math.min(c.accuracy||0,300)<=CAMPUS.radius;
+  $('locBox').className='fact '+(onC?'ok':'ko');$('locTxt').textContent=onC?'Vous êtes sur le campus UM6P de Benguerir ✓':`Hors du campus (à environ ${d<10000?Math.round(d/100)/10:Math.round(d/1000)} km). Le pointage ne sera pas accepté.`;return c;}
+  catch(x){$('locBox').className='fact ko';$('locTxt').textContent=x.message;return null;}}
+checkLoc();
+async function send(item){
+  const r=await fetch('/api/checkin-code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(item)});
+  return r.json();
+}
+function done(r,offlineSent){
+  $('f').hidden=true;$('ok').hidden=false;
+  $('ok').innerHTML=`<b style="font-size:20px">Votre présence a bien été marquée, bon cours !</b><br><span style="font-weight:400">${r.name} · ${r.cours} (${r.promo}, ${r.debut})${r.already?' · déjà enregistrée':''}</span>`;
+  if(r.portal){const u=`/etudiant.html?e=${encodeURIComponent(r.portal.e)}&t=${r.portal.t}`;ls.set('pt_me_url',u);try{localStorage.setItem('pt_me',u);}catch(e){}$('myLink').href=u;$('myLink').hidden=false;}
+}
+function showQueue(msg){const L=ls.get(Q,[]);$('queue').innerHTML=(msg?`<p class="ok">${msg}</p>`:'')+(L.length?`<div class="fact wait"><span>⏳</span><div><b>En attente de réseau</b><span>${L.map(x=>`Code ${x.code}, saisi ${fmt(x.at)}`).join('<br>')}</span></div></div>`:'');}
+let flushing=false;
+async function flush(){
+  if(flushing||!navigator.onLine)return;flushing=true;
+  const L=ls.get(Q,[]),keep=[];let msg='';
+  for(const it of L){try{const r=await send(it);if(r.ok){msg+=`Pointage du ${fmt(it.at)} envoyé : ${r.cours} ✓ `;if(r.portal)done(r,true);}else msg+=`Pointage du ${fmt(it.at)} refusé : ${r.error} `;}catch(e){keep.push(it);}}
+  ls.set(Q,keep);flushing=false;showQueue(msg);
+}
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();$('err').textContent='';
+  const code=$('code').value.replace(/\D/g,''),name=$('name').value.trim(),email=$('email').value.trim().toLowerCase();
+  if(code.length!==4)return $('err').textContent='Tapez les 4 chiffres du code affiché au tableau.';
+  if(name.length<3)return $('err').textContent='Indiquez votre nom et prénom.';
+  if(!/^[^@\s]+@um6p\.ma$/.test(email))return $('err').textContent='Utilisez votre adresse email @um6p.ma.';
+  ls.set('pt_who',{name,email});
+  $('go').disabled=true;$('go').textContent='Vérification…';
+  const c=pos&&Date.now()-pos.t<120000?pos.c:await checkLoc();
+  if(!c){$('err').textContent='Position introuvable : autorisez la localisation, puis réessayez.';$('go').disabled=false;$('go').textContent='Je suis présent(e)';return;}
+  const item={code,name,email,lat:c.latitude,lng:c.longitude,acc:c.accuracy,device,at:Date.now()};
+  const keepOffline=()=>{const L=ls.get(Q,[]);L.push({...item,offline:true});ls.set(Q,L);
+    $('f').hidden=true;$('ok').hidden=false;$('ok').innerHTML=`<b style="font-size:20px">Votre présence a bien été marquée, bon cours !</b><br><span style="font-weight:400">Pas de réseau : elle est gardée sur ce téléphone (code ${code}, ${fmt(item.at)}) et sera envoyée automatiquement dès que vous aurez du réseau. Rouvrez simplement cette page à ce moment-là.</span>`;showQueue('');};
+  if(!navigator.onLine)return keepOffline();
+  try{const r=await send(item);
+    if(r.ok)done(r);else{$('err').textContent=r.error;$('go').disabled=false;$('go').textContent='Je suis présent(e)';}
+  }catch(x){keepOffline();}
+});
+showQueue('');flush();
+}
+</script>
+</body>
+</html>
