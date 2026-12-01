@@ -146,7 +146,7 @@ async function rosterMap() {
   for (const p of await listJSON("promos/")) out[p.name] = new Set(p.students.map((x) => x.email));
   return out;
 }
-const DEFAULT_SETTINGS = { scolariteEmail: "", signature: "Service de scolarité\nFaculté des Sciences Médicales (FMS) – UM6P", templates: {} };
+const DEFAULT_SETTINGS = { scolariteEmail: "", doyenEmail: "", signature: "Service de scolarité\nFaculté des Sciences Médicales (FMS) – UM6P", templates: {} };
 async function setOpen(id, open) {
   const m = id.match(COURSE_ID);
   if (!m) {
@@ -400,7 +400,7 @@ export default async (req) => {
       if (p && !can(p)) return fail(`Vous n'avez pas accès à la promotion ${p}.`, 403);
     }
     const ALL_ONLY = ["admin/sessions", "admin/settings"];
-    if ((ALL_ONLY.includes(route) && req.method === "POST") || (route === "admin/sessions" && !me.all) || (route === "admin/attendance" && !url.searchParams.get("id") && !me.all))
+    if ((ALL_ONLY.includes(route) && req.method === "POST" && !me.all) || (route === "admin/sessions" && !me.all) || (route === "admin/attendance" && !url.searchParams.get("id") && !me.all))
       return fail("Réservé aux administrateurs.", 403);
 
     // Gestion des accès (administrateur principal uniquement)
@@ -734,9 +734,10 @@ export default async (req) => {
     if (route === "admin/settings" && req.method === "POST") {
       const cur = { ...DEFAULT_SETTINGS, ...((await s.get("settings/main", { type: "json" })) || {}) };
       if ("scolariteEmail" in body) cur.scolariteEmail = clean(body.scolariteEmail, 300).toLowerCase();
+      if ("doyenEmail" in body) cur.doyenEmail = clean(body.doyenEmail, 300).toLowerCase();
       if ("signature" in body) cur.signature = String(body.signature || "").slice(0, 600);
       if (body.templates && typeof body.templates === "object") {
-        for (const k of ["change", "absence", "report", "publish", "teacher", "hours"]) {
+        for (const k of ["change", "changeDean", "absence", "report", "publish", "teacher", "hours"]) {
           const t = body.templates[k];
           if (t) cur.templates[k] = { subject: String(t.subject || "").slice(0, 300), body: String(t.body || "").slice(0, 6000) };
         }
@@ -756,6 +757,25 @@ export default async (req) => {
       return json({ ok: true, mails: c.mails });
     }
     // Indicateurs pour la scolarité, sur une période
+    // Détail d'un étudiant : chaque séance de sa promotion, présent ou absent
+    if (route === "admin/student" && req.method === "GET") {
+      const email = clean(url.searchParams.get("email"), 120).toLowerCase();
+      const from = clean(url.searchParams.get("from"), 10), to = clean(url.searchParams.get("to"), 10);
+      if (!isDate(from) || !isDate(to) || from > to) return fail("Période invalide.");
+      let promo = null, st = null;
+      for (const p of await listJSON("promos/")) { const x = p.students.find((y) => y.email === email); if (x) { promo = p.name; st = x; break; } }
+      if (!promo) return fail("Étudiant introuvable.", 404);
+      if (!can(promo)) return fail(`Vous n'avez pas accès à la promotion ${promo}.`, 403);
+      const mine = new Set((await listSet("checkins/")).filter((k) => k.endsWith("/" + email)).map((k) => k.split("/")[0]));
+      const lates = new Set((await listSet("late/")).filter((k) => k.endsWith("/" + email)).map((k) => k.split("/")[0]));
+      const rows = [], now = Date.now();
+      for await (const wk of weeksBetween(from, to)) for (const c of wk.courses) {
+        if (c.promotion !== promo || c.date < from || c.date > to || c.status === "draft" || c.cancelled || EXT_RE.test(c.cours) || startedAt(c) > now) continue;
+        rows.push({ date: c.date, debut: c.debut, fin: c.fin, cours: c.cours, groupe: c.groupe, salle: c.salle, enseignant: c.enseignant, present: mine.has(c.id), late: lates.has(c.id) });
+      }
+      rows.sort((a, b) => (b.date + b.debut).localeCompare(a.date + a.debut));
+      return json({ ok: true, student: { nom: st.nom, prenom: st.prenom, email, promotion: promo }, rows });
+    }
     if (route === "admin/kpis" && req.method === "GET") {
       const from = clean(url.searchParams.get("from"), 10), to = clean(url.searchParams.get("to"), 10);
       if (!isDate(from) || !isDate(to) || from > to) return fail("Période invalide.");
@@ -765,8 +785,8 @@ export default async (req) => {
       const { blobs } = await s.list({ prefix: "checkins/" });
       const present = {};
       for (const b of blobs) { const [, id, email] = b.key.split("/"); (present[id] = present[id] || new Set()).add(email); }
-      const late = {};
-      for (const k of await listSet("late/")) { const id = k.split("/")[0]; late[id] = (late[id] || 0) + 1; }
+      const late = {}, lateSet = new Set();
+      for (const k of await listSet("late/")) { const id = k.split("/")[0]; late[id] = (late[id] || 0) + 1; lateSet.add(k); }
       const opened = await openedMap();
       const sessions = [];
       const teaching = [];
@@ -788,15 +808,15 @@ export default async (req) => {
           let p = 0;
           for (const st of roster.students) {
             const k = `${c.promotion}|${st.email}`;
-            studentAbs[k] = studentAbs[k] || { nom: st.nom, prenom: st.prenom, email: st.email, promotion: c.promotion, seances: 0, absences: 0 };
+            studentAbs[k] = studentAbs[k] || { nom: st.nom, prenom: st.prenom, email: st.email, promotion: c.promotion, seances: 0, absences: 0, retards: 0 };
             studentAbs[k].seances++;
-            if (got.has(st.email)) p++; else studentAbs[k].absences++;
+            if (got.has(st.email)) { p++; if (lateSet.has(`${c.id}/${st.email}`)) studentAbs[k].retards++; } else studentAbs[k].absences++;
           }
           sessions.push({ id: c.id, date: c.date, debut: c.debut, fin: c.fin, promotion: c.promotion, groupe: c.groupe, cours: c.cours, salle: c.salle, enseignant: c.enseignant, expected: roster.students.length, present: p, late: late[c.id] || 0, opened: c.id in opened ? opened[c.id] : null });
         }
         const d = new Date(m + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 7); m = d.toISOString().slice(0, 10);
       }
-      const students = Object.values(studentAbs).filter((x) => x.absences > 0).sort((a, b) => b.absences / b.seances - a.absences / a.seances || b.absences - a.absences);
+      const students = Object.values(studentAbs).sort((a, b) => b.absences / b.seances - a.absences / a.seances || b.absences - a.absences);
       return json({ ok: true, from, to, held, sessions, students, teaching, cancelled, promos: rosters.map((p) => ({ name: p.name, count: p.students.length })) });
     }
 
