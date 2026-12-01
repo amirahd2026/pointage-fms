@@ -21,6 +21,7 @@
 <body>
 <div class="logobar"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"></div>
 <div class="top"><div class="brand">UM6P · FMS · POINTAGE</div><h1>Pointage de présence</h1></div>
+<nav class="topnav" id="nav" hidden><a id="nP" href="/etudiant.html#planning">Mon planning</a><a id="nA" href="/etudiant.html#presences">Mes présences</a><a class="on" href="/code.html">Pointer ma présence</a></nav>
 <div class="wrap">
   <div class="card">
     <div class="fact" id="netBox"><span>📶</span><div><b>Connexion</b><span id="netTxt"></span></div></div>
@@ -43,6 +44,7 @@
 {
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search);
 const Q='pt_queue',ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch(e){return d;}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+{const u=ls.get('pt_me_url','')||(()=>{try{return localStorage.getItem('pt_me')||'';}catch(e){return '';}})();if(u&&u.startsWith('/etudiant.html')){const b=u.split('#')[0];$('nP').href=b+'#planning';$('nA').href=b+'#presences';$('nav').hidden=false;}}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 const me=ls.get('pt_who',{});if(me.name)$('name').value=me.name;if(me.email)$('email').value=me.email;
 if(q.get('code'))$('code').value=q.get('code').replace(/\D/g,'').slice(0,4);
