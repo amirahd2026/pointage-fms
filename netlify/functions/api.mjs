@@ -120,6 +120,10 @@ const codeFor = (id, slot) => String(parseInt(createHmac("sha256", SECRET).updat
 const projKey = (promo) => linkToken("proj", promo);
 const codeWindow = (c) => { const st = startedAt(c); return [st - CODE_BEFORE_MS, st + CODE_AFTER_MS]; };
 const isoDay = (ms) => new Date(ms + (Number(String(process.env.TZ_OFFSET || "+00:00").replace(/:.*/, "")) * 3600000)).toISOString().slice(0, 10);
+const LATE_MS = Number(process.env.LATE_MIN || 5) * 60000;
+// marqueurs légers (lus par simple liste) : retard étudiant et démarrage de séance
+async function listSet(prefix) { const { blobs } = await store().list({ prefix }); return blobs.map((b) => b.key.slice(prefix.length)); }
+async function openedMap() { const m = {}; for (const k of await listSet("opened/")) { const [id, d] = k.split("/"); if (!(id in m)) m[id] = Number(d); } return m; }
 async function promoCoursesOn(promo, day) {
   return (await getWeek(mondayOf(day))).courses.filter((c) => c.promotion === promo && c.date === day && c.status !== "draft" && !c.cancelled && !EXT_RE.test(c.cours));
 }
@@ -233,6 +237,7 @@ export default async (req) => {
           return fail("Ce téléphone a déjà servi à pointer une autre personne pour cette séance.", 409);
         }
       }
+      if (ses.course && Date.now() > startedAt(ses) + LATE_MS) await s.setJSON(`late/${id}/${email}`, 1);
       return json({ ok: true, at: record.at, name, distance_m: record.distance_m, onCampus: true, portal: { e: email, t: linkToken("etu", email) } });
     }
 
@@ -244,6 +249,8 @@ export default async (req) => {
       const today = (await promoCoursesOn(promo, day)).sort((a, b) => a.debut.localeCompare(b.debut));
       const pub = (c) => { const [o, e] = codeWindow(c); return { id: c.id, cours: c.cours, groupe: c.groupe, salle: c.salle, enseignant: c.enseignant, date: c.date, debut: c.debut, fin: c.fin, opensAt: o, closesAt: e }; };
       const open = today.filter((c) => { const [o, e] = codeWindow(c); return now >= o && now <= e; });
+      // première ouverture de l'écran = démarrage de la séance (sert au suivi de la présence de l'enseignant)
+      for (const c of open) { if (!(await listSet(`opened/${c.id}/`)).length) await s.setJSON(`opened/${c.id}/${Math.max(0, Math.round((now - startedAt(c)) / 60000))}`, 1); }
       // codes de toute la fenêtre envoyés d'avance : l'écran continue de tourner si le réseau de la salle coupe
       const withCodes = open.map((c) => { const x = pub(c), out = []; for (let m = Math.floor(x.opensAt / 60000); m <= Math.floor(x.closesAt / 60000); m++) out.push([m, codeFor(c.id, m)]); return { ...x, codes: out }; });
       const next = today.map(pub).filter((x) => x.opensAt > now)[0] || null;
@@ -292,6 +299,7 @@ export default async (req) => {
         const owner = await s.get(`devices/${id}/${device}`, { type: "json" });
         if (owner?.email !== email) { await s.delete(`checkins/${id}/${email}`); return fail("Ce téléphone a déjà servi à pointer une autre personne pour ce cours.", 409); }
       }
+      if (T > startedAt(course) + LATE_MS) await s.setJSON(`late/${id}/${email}`, 1);
       return json({ ...out, at: record.at, offline });
     }
 
@@ -347,9 +355,11 @@ export default async (req) => {
       const count = {};
       for (const b of blobs) { const id = b.key.split("/")[1]; count[id] = (count[id] || 0) + 1; }
       const sessions = [], now = Date.now(), today = new Date().toISOString().slice(0, 10);
+      const sizes = Object.fromEntries((await listJSON("promos/")).map((p) => [p.name, p.students.length]));
+      const opened = await openedMap();
       for await (const wk of weeksBetween(yearStart(), today)) for (const c of wk.courses) {
         if (c.status === "draft" || c.cancelled || EXT_RE.test(c.cours) || startedAt(c) > now || !isMine(c)) continue;
-        sessions.push({ ...pub(c), minutes: Math.max(0, toMin(c.fin) - toMin(c.debut)), pointages: count[c.id] || 0 });
+        sessions.push({ ...pub(c), minutes: Math.max(0, toMin(c.fin) - toMin(c.debut)), pointages: count[c.id] || 0, expected: sizes[c.promotion] || 0, opened: c.id in opened ? opened[c.id] : null });
       }
       sessions.sort((a, b) => (b.date + b.debut).localeCompare(a.date + a.debut));
       const proj = {};
@@ -755,6 +765,9 @@ export default async (req) => {
       const { blobs } = await s.list({ prefix: "checkins/" });
       const present = {};
       for (const b of blobs) { const [, id, email] = b.key.split("/"); (present[id] = present[id] || new Set()).add(email); }
+      const late = {};
+      for (const k of await listSet("late/")) { const id = k.split("/")[0]; late[id] = (late[id] || 0) + 1; }
+      const opened = await openedMap();
       const sessions = [];
       const teaching = [];
       const studentAbs = {};
@@ -768,7 +781,7 @@ export default async (req) => {
           if (new Date(`${c.date}T${c.debut}:00${process.env.TZ_OFFSET || "+00:00"}`).getTime() > now) continue;
           held++;
           // heures enseignées : toutes les séances publiées, non annulées, déjà commencées
-          if (c.enseignant) teaching.push({ date: c.date, debut: c.debut, fin: c.fin, promotion: c.promotion, groupe: c.groupe, cours: c.cours, salle: c.salle, enseignant: c.enseignant, minutes: Math.max(0, toMin(c.fin) - toMin(c.debut)), pointages: (present[c.id] || new Set()).size });
+          if (c.enseignant) teaching.push({ date: c.date, debut: c.debut, fin: c.fin, promotion: c.promotion, groupe: c.groupe, cours: c.cours, salle: c.salle, enseignant: c.enseignant, minutes: Math.max(0, toMin(c.fin) - toMin(c.debut)), pointages: (present[c.id] || new Set()).size, opened: c.id in opened ? opened[c.id] : null });
           const roster = byPromo[c.promotion];
           if (!roster || !roster.students.length) continue;
           const got = present[c.id] || new Set();
@@ -779,7 +792,7 @@ export default async (req) => {
             studentAbs[k].seances++;
             if (got.has(st.email)) p++; else studentAbs[k].absences++;
           }
-          sessions.push({ id: c.id, date: c.date, debut: c.debut, fin: c.fin, promotion: c.promotion, groupe: c.groupe, cours: c.cours, enseignant: c.enseignant, expected: roster.students.length, present: p });
+          sessions.push({ id: c.id, date: c.date, debut: c.debut, fin: c.fin, promotion: c.promotion, groupe: c.groupe, cours: c.cours, salle: c.salle, enseignant: c.enseignant, expected: roster.students.length, present: p, late: late[c.id] || 0, opened: c.id in opened ? opened[c.id] : null });
         }
         const d = new Date(m + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 7); m = d.toISOString().slice(0, 10);
       }
