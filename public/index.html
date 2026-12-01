@@ -17,6 +17,7 @@
 </style>
 </head>
 <body>
+<div class="logobar"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"></div>
 <div class="top"><div class="brand">UM6P · FMS · UM6P HOSPITALS</div><h1>Pointage de présence</h1></div>
 <div class="wrap">
   <div class="card" id="noqr" hidden>
@@ -45,6 +46,7 @@
       <p class="muted" id="timer" style="text-align:center;margin:10px 0 0"></p>
     </form>
     <div class="okbox" id="ok" hidden></div>
+    <a class="btn ghost" id="myLink" href="/etudiant.html" hidden style="margin-top:14px;width:100%">Voir mon planning et mes présences</a>
   </div>
 
   <div class="card" id="fatal" hidden><h2>Pointage impossible</h2><p class="err" id="fatalmsg" style="margin:0"></p></div>
@@ -109,6 +111,7 @@ $('f').addEventListener('submit',async e=>{
   clearInterval(clockId);const when=r.at?fmtNow(new Date(r.at)):'';
   $('now').textContent=when;showLoc('ok','Sur le campus UM6P de Benguerir ✓ (position vérifiée)');
   $('ok').textContent=r.already?`Vous étiez déjà enregistré(e) : ${r.name}, ${when.charAt(0).toLowerCase()+when.slice(1)}. Rien d'autre à faire.`:`Présence enregistrée pour ${r.name}, ${when.charAt(0).toLowerCase()+when.slice(1)}. Merci !`;
+  if(r.portal){const u=`/etudiant.html?e=${encodeURIComponent(r.portal.e)}&t=${r.portal.t}`;try{localStorage.setItem('pt_me',u);}catch(x){}$('myLink').href=u;$('myLink').hidden=false;}
 });
 }
 </script>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mon espace enseignant – FMS UM6P</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>.wrap{max-width:1300px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button.chip{min-height:34px;padding:0 14px;font-size:13px;background:#fff;color:var(--main);border:2px solid var(--line)}
+button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}</style>
+</head>
+<body>
+<div class="logobar"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"></div>
+<div class="top"><div class="brand">UM6P · FMS · MON ESPACE ENSEIGNANT</div><h1 id="title">Mon espace</h1><div class="who" id="who"><small>Accès</small><b>Enseignant</b><span id="whoS"></span></div></div>
+<div class="wrap">
+  <div class="card" id="msg"><p class="muted" style="margin:0">Chargement…</p></div>
+  <div id="app" hidden>
+    <div class="card" style="overflow-x:auto">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Mon planning</h2>
+        <div class="weeknav"><button class="ghost small" id="prev">‹ Semaine précédente</button><input type="date" id="week" style="width:auto"><button class="ghost small" id="next">Semaine suivante ›</button></div></div>
+      <div class="chips" id="pchips" style="margin-top:12px"></div>
+      <div id="out" style="margin-top:14px"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Mes heures enseignées</h2>
+        <div class="chips" id="per"><button class="chip" data-per="month">Ce mois</button><button class="chip" data-per="sem">Ce semestre</button><button class="chip on" data-per="year">Depuis la rentrée</button></div></div>
+      <div class="tiles" id="tiles" style="margin-top:14px"></div>
+      <p class="muted" style="margin:12px 0 0">Séances du planning publié, non annulées et déjà commencées. « Confirmées » : au moins un étudiant a pointé pendant la séance.</p>
+    </div>
+    <div class="card"><h2>Par promotion</h2><div style="overflow-x:auto"><table id="byP"></table></div></div>
+    <div class="card"><h2>Détail des séances</h2><div style="overflow-x:auto"><table id="hist"></table></div></div>
+  </div>
+</div>
+<script src="/cal.js"></script>
+<script>
+{
+const C=FMSCal,$=i=>document.getElementById(i),esc=C.esc;
+const q=new URLSearchParams(location.search);
+let e=q.get('e'),t=q.get('t');
+if(!e||!t){try{const u=new URL(localStorage.getItem('pt_ens')||'',location.origin);e=u.searchParams.get('e');t=u.searchParams.get('t');}catch(x){}}
+let D=null,per='year',pf='';
+$('week').value=C.mondayOf(q.get('semaine')||C.today());
+const hrs=m=>{const h=Math.floor(m/60),mm=m%60;return `${h} h${mm?String(mm).padStart(2,'0'):''}`;};
+function fromOf(){const d=C.today();if(per==='month')return d.slice(0,8)+'01';if(per==='sem'){const m=+d.slice(5,7),y=d.slice(0,4);return m>=9?`${y}-09-01`:m>=2?`${y}-02-01`:`${+y-1}-09-01`;}return D.from;}
+async function load(){
+  if(!e||!t){$('msg').innerHTML='<p class="err" style="margin:0">Ouvrez cette page avec le lien personnel transmis par la scolarité.</p>';return;}
+  const monday=C.mondayOf($('week').value||C.today());$('week').value=monday;
+  const r=await fetch(`/api/me/teacher?e=${encodeURIComponent(e)}&t=${encodeURIComponent(t)}&monday=${monday}`,{cache:'no-store'}).then(r=>r.json()).catch(()=>({ok:false,error:'Erreur réseau.'}));
+  if(!r.ok){$('msg').innerHTML=`<p class="err" style="margin:0">${esc(r.error)}</p>`;return;}
+  try{localStorage.setItem('pt_ens',`/enseignant.html?e=${encodeURIComponent(e)}&t=${t}`);}catch(x){}
+  D=r;C.setColors(r.colors);$('title').textContent=r.name;$('whoS').textContent=r.email;$('msg').hidden=true;$('app').hidden=false;render();
+}
+function render(){
+  const monday=$('week').value,promos=[...new Set(D.week.map(c=>c.promotion))].sort();
+  if(pf&&!promos.includes(pf))pf='';
+  $('pchips').innerHTML=promos.length>1?`<button class="chip ${pf?'':'on'}" data-pf="">Toutes mes promotions</button>`+promos.map(p=>`<button class="chip ${p===pf?'on':''}" data-pf="${esc(p)}">${esc(p)}</button>`).join(''):'';
+  const list=D.week.filter(c=>!pf||c.promotion===pf).sort((x,y)=>(x.date+x.debut).localeCompare(y.date+y.debut));
+  $('out').innerHTML=list.length?(innerWidth<760?C.dayList(list,{promo:true,prof:false}):C.agenda(list,monday,{promo:true,prof:false})):'<p class="muted">Aucun cours publié à votre nom cette semaine.</p>';
+  const from=fromOf(),S=D.sessions.filter(x=>x.date>=from);
+  const m=S.reduce((a,x)=>a+x.minutes,0),ok=S.filter(x=>x.pointages),mo=ok.reduce((a,x)=>a+x.minutes,0);
+  $('tiles').innerHTML=`<div class="tile"><b>${hrs(m)}</b><span>heures enseignées</span></div><div class="tile"><b>${S.length}</b><span>séances</span></div><div class="tile"><b>${hrs(mo)}</b><span>heures confirmées par pointage</span></div><div class="tile"><b>${new Set(S.map(x=>x.promotion)).size}</b><span>promotions</span></div>`;
+  document.querySelectorAll('[data-per]').forEach(b=>b.classList.toggle('on',b.dataset.per===per));
+  const by={};S.forEach(x=>{const o=by[x.promotion]=by[x.promotion]||{p:x.promotion,n:0,m:0,ok:0,mats:new Set()};o.n++;o.m+=x.minutes;if(x.pointages)o.ok+=x.minutes;o.mats.add(C.matName(x.cours));});
+  $('byP').innerHTML=`<thead><tr><th>Promotion</th><th>Matières</th><th>Séances</th><th>Heures</th><th>Heures confirmées</th></tr></thead><tbody>${Object.values(by).sort((a,b)=>b.m-a.m).map(o=>`<tr><td><b>${esc(o.p)}</b></td><td>${esc([...o.mats].join(', '))}</td><td>${o.n}</td><td><b>${hrs(o.m)}</b></td><td>${hrs(o.ok)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Aucune séance sur cette période.</td></tr>'}</tbody>`;
+  $('hist').innerHTML=`<thead><tr><th>Date</th><th>Horaire</th><th>Durée</th><th>Promotion</th><th>Cours</th><th>Salle</th><th>Étudiants pointés</th></tr></thead><tbody>${S.map(x=>`<tr><td>${C.fmtLong(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${hrs(x.minutes)}</td><td>${esc(x.promotion)}${x.groupe?' · '+esc(x.groupe):''}</td><td>${esc(x.cours)}</td><td>${esc(x.salle)}</td><td>${x.pointages}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Aucune séance sur cette période.</td></tr>'}</tbody>`;
+}
+document.addEventListener('click',ev=>{if(!D)return;const a=ev.target.closest('[data-per]');if(a){per=a.dataset.per;render();return;}const b=ev.target.closest('[data-pf]');if(b){pf=b.dataset.pf;render();}});
+$('week').onchange=load;
+$('prev').onclick=()=>{$('week').value=C.addDays(C.mondayOf($('week').value),-7);load();};
+$('next').onclick=()=>{$('week').value=C.addDays(C.mondayOf($('week').value),7);load();};
+let rw;addEventListener('resize',()=>{clearTimeout(rw);rw=setTimeout(()=>D&&render(),150);});
+load();
+}
+</script>
+</body>
+</html>
