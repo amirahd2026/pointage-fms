@@ -27,7 +27,10 @@ td input.cell.saved{border-color:var(--bright);background:#eef8f0}
 .tile b{display:block;font-size:28px;line-height:1.1;color:var(--main)}
 .tile span{font-size:13px;color:var(--muted)}
 .tile.warn b{color:#c56a12}
-.pill.ok{background:#e6f4ea;color:#1f7a3a}.pill.warn{background:#fdecea;color:#b3261e}
+.pill.ok{background:#e6f4ea;color:#1f7a3a}
+.modal{position:fixed;inset:0;background:rgba(10,30,25,.45);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:4vh 3vw;overflow:auto}
+.modalBox{background:#fff;border-radius:20px;padding:24px;max-width:1100px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+#dTeach tbody tr,#dStu tbody tr{cursor:pointer}#dTeach tbody tr:hover,#dStu tbody tr:hover{background:#f3f8f4}.pill.warn{background:#fdecea;color:#b3261e}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
 .fcard{border:2px solid var(--line);border-radius:14px;padding:14px 16px}
 .fcard h3{margin:0 0 8px;font-size:16px;color:var(--main)}
@@ -136,7 +139,9 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
       <div class="card" id="dFilCard"><h2>Par filière</h2><div class="fgrid" id="dFil"></div></div>
       <div class="card" id="dTrendCard"><h2 id="dTrendT">Évolution du taux de présence</h2><div id="dTrend"></div></div>
       <div class="card"><h2>Taux de présence par matière et par promotion</h2><p class="muted" style="margin-top:-6px">Du moins suivi au mieux suivi. Filtrez une promotion avec la liste en haut.</p><div style="overflow-x:auto"><table id="dMatP"></table></div></div>
-      <div class="card"><h2>Présence des enseignants</h2><p class="muted" style="margin-top:-6px">Une séance est « démarrée » quand le code de présence a été projeté ou qu’au moins un étudiant a pointé. « À l’heure » : code projeté au plus tard 5 minutes après le début.</p><div style="overflow-x:auto"><table id="dTeach"></table></div></div>
+      <div class="card"><h2>Présence des enseignants</h2><p class="muted" style="margin-top:-6px">Cliquez sur un enseignant pour voir le détail de ses séances et de ses heures. Une séance est « démarrée » quand le code de présence a été projeté ou qu’au moins un étudiant a pointé. « À l’heure » : code projeté au plus tard 5 minutes après le début.</p><div style="overflow-x:auto"><table id="dTeach"></table></div></div>
+      <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Présence par étudiant</h2><input id="dStuQ" placeholder="Rechercher un étudiant" style="width:260px"></div>
+        <p class="muted" style="margin:8px 0 0">Cliquez sur un étudiant pour voir chaque séance, présent ou absent.</p><div style="overflow-x:auto;margin-top:10px"><table id="dStu"></table></div></div>
       <div class="card"><h2>Par promotion</h2><div style="overflow-x:auto"><table id="dPromo"></table></div></div>
       <div class="grid2">
         <div class="card"><h2>Par jour de la semaine</h2><div style="overflow-x:auto"><table id="dDow"></table></div></div>
@@ -146,6 +151,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
       <p class="muted">Calculé sur les séances publiées, non annulées et déjà commencées (stages et externats exclus). Le taux de présence porte sur les promotions dont la liste d’étudiants est enregistrée. « En retard » : pointage plus de 5 minutes après le début. « À suivre » : plus de 20 % d’absences sur au moins 4 séances.</p>
     </section>
 
+    <div class="modal" id="dModal" hidden><div class="modalBox"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0" id="dmT"></h2><p class="muted" style="margin:4px 0 0" id="dmS"></p></div><div class="row"><button class="ghost small" id="dmX">Exporter (Excel)</button><button class="small" id="dmC">Fermer</button></div></div><div class="tiles" id="dmTiles" style="margin-top:14px"></div><div style="overflow-x:auto;margin-top:14px"><table id="dmTable"></table></div></div></div>
     <!-- ESPACES PERSONNELS : ÉTUDIANTS ET ENSEIGNANTS -->
     <section id="t-links" hidden>
       <div class="card">
@@ -213,7 +219,8 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
       <div class="card" id="sCard">
         <h2>Paramètres</h2>
         <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
-          <div><label for="sScol">Email du gestionnaire de scolarité (rapports de présence)</label><input id="sScol" placeholder="prenom.nom@um6p.ma"></div>
+          <div><label for="sScol">Email du gestionnaire de scolarité (rapports de présence)</label><input id="sScol" placeholder="prenom.nom@um6p.ma">
+            <label for="sDoyen">Email du doyen (changements de séance et rapports de présence)</label><input id="sDoyen" placeholder="prenom.nom@um6p.ma"></div>
           <div><label for="sSign">Signature des emails</label><textarea id="sSign" rows="3"></textarea></div>
         </div>
         <div class="row" style="margin-top:12px"><button id="sSave">Enregistrer</button><span class="muted" id="sMsg"></span></div>
@@ -414,6 +421,7 @@ async function start(){
   $('pWeek').value=$('weekDate').value;
   $('lPromo').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');
   if(ME.readonly||ME.role==='scolarite')document.querySelector('.tabs button[data-tab=dean]').click();else loadWeek();
+  if(!ME.readonly)refreshMailBadge();
 }
 $('lf').onsubmit=e=>{e.preventDefault();key=$('key').value.trim();try{sessionStorage.setItem('pt_admin',key);if($('remember').checked)localStorage.setItem('pt_admin',key);}catch(x){}start();};
 $('logout').onclick=()=>{try{sessionStorage.removeItem('pt_admin');localStorage.removeItem('pt_admin');}catch(e){}location.reload();};
@@ -671,11 +679,12 @@ const TPL0={
  teacher:{subject:"Vos séances de la semaine du {{semaine}} – {{promotion}}",body:"Bonjour,\n\nVoici vos séances avec la promotion {{promotion}} pour la semaine du {{semaine}} :\n\n{{planning}}\n\nMerci de nous signaler au plus vite toute indisponibilité.\n\n{{signature}}"},
  hours:{subject:"Heures enseignées du {{debut_periode}} au {{fin_periode}}",body:"Bonjour,\n\nVoici le récapitulatif des heures enseignées du {{debut_periode}} au {{fin_periode}} (séances du planning publié, non annulées) :\n\n{{tableau_heures}}\n\nTotal : {{total_heures}}\n\nLe détail séance par séance est dans le fichier Excel exporté depuis l’onglet KPIs scolarité.\n\n{{signature}}"},
  report:{subject:"Rapport de présence : {{promotion}} – {{cours}} – {{date}}",body:"Bonjour,\n\nVoici le rapport de présence de la séance suivante :\n\nCours : {{cours}}\nPromotion : {{promotion}}{{groupe}}\nDate : {{date}}, {{horaire}}\nSalle : {{salle}}\nEnseignant : {{enseignant}}\n\nInscrits : {{inscrits}}\nPrésents : {{presents}}\nAbsents : {{absents}}\nTaux de présence : {{taux}}\n\nÉtudiants absents :\n{{liste_absents}}\n\nArrivées en retard (plus de 15 min) :\n{{liste_retards}}\n\n{{signature}}"}};
-const TLBL={hours:'Heures enseignées (scolarité)',publish:'Planning publié',teacher:'Planning envoyé aux enseignants',change:'Changement de séance',absence:'Justificatif d’absence',report:'Rapport à la scolarité'};
+TPL0.changeDean={subject:"Changement de séance : {{cours}} ({{promotion}}) – {{date}}",body:"Bonjour,\n\nPour information, la séance ci-dessous a été modifiée et la promotion ainsi que l’enseignant ont été prévenus.\n\n{{changements}}\n\nSéance mise à jour :\nCours : {{cours}}\nPromotion : {{promotion}}{{groupe}}\nDate : {{date}}\nHoraire : {{horaire}}\nSalle : {{salle}}\nEnseignant : {{enseignant}}\n\n{{signature}}"};
+const TLBL={changeDean:'Changement de séance (doyen)',hours:'Heures enseignées (scolarité)',publish:'Planning publié',teacher:'Planning envoyé aux enseignants',change:'Changement de séance',absence:'Justificatif d’absence',report:'Rapport de présence (doyen et scolarité)'};
 const FLBL={cours:'Cours',groupe:'Groupe',date:'Date',salle:'Salle',enseignant:'Enseignant',emailEns:'Email enseignant',debut:'Début',fin:'Fin',statut:'Séance'};
 let settings=null,eWeek=[],ePub={},eMonday='',rosterCache=null,ePrev=null;
 async function loadSettings(){if(settings)return settings;const r=await get('admin/settings');settings=r.ok?r.settings:{scolariteEmail:'',signature:SIGN0,templates:{}};
-  $('sScol').value=settings.scolariteEmail||'';$('sSign').value=settings.signature||SIGN0;
+  $('sScol').value=settings.scolariteEmail||'';$('sDoyen').value=settings.doyenEmail||'';$('sSign').value=settings.signature||SIGN0;
   $('tplBox').innerHTML=Object.keys(TPL0).map(k=>{const t={...TPL0[k],...(settings.templates[k]||{})};return `<div style="margin-top:16px"><b style="color:var(--main)">${TLBL[k]}</b><label>Objet</label><input data-ts="${k}" value="${esc(t.subject)}"><label>Message</label><textarea data-tb="${k}" rows="10">${esc(t.body)}</textarea></div>`;}).join('');
   return settings;}
 const tpl=k=>({...TPL0[k],...(settings.templates[k]||{})});
@@ -695,8 +704,10 @@ function mailItems(){
 async function loadEmails(){
   await loadSettings();const monday=mondayOf($('eWeek').value||new Date().toISOString().slice(0,10));$('eWeek').value=monday;
   $('eList').innerHTML='<p class="muted">Chargement…</p>';const r=await get('admin/week?monday='+monday);eWeek=r.ok?r.courses:[];ePub=r.ok?r.published||{}:{};eMonday=monday;renderEmails();}
+function mailBadge(){const n=mailItems().filter(x=>!x.done).length;const b=document.querySelector('.tabs button[data-tab=emails]');if(b)b.innerHTML='Emails'+(n?` <span style="display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:#c56a12;color:#fff;font-size:12px;line-height:20px">${n}</span>`:'');}
+async function refreshMailBadge(){try{await loadSettings();const monday=mondayOf(new Date().toISOString().slice(0,10));if(!$('eWeek').value)$('eWeek').value=monday;const r=await get('admin/week?monday='+mondayOf($('eWeek').value));if(r.ok){eWeek=r.courses;ePub=r.published||{};eMonday=mondayOf($('eWeek').value);mailBadge();}}catch(e){}}
 function renderEmails(){
-  const items=mailItems();
+  const items=mailItems();mailBadge();
   $('eList').innerHTML=items.length?items.map((x,i)=>`<div class="mail"><span class="t" style="color:${x.type==='change'?'#c56a12':x.type==='absence'?'var(--red)':'var(--main)'}">${TLBL[x.type]}</span>
     <div>${x.type==='publish'?`<b>Planning de la semaine du ${fmtD(eMonday)}</b> · ${esc(x.promo)}<br><span class="muted">Publié le ${new Date(x.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · un email aux étudiants et un par enseignant${x.done?' · <span class="done">déjà envoyé</span>':''}</span></div>`:`<b>${esc(x.c.cours)}</b> · ${esc(x.c.promotion)}${x.c.groupe?' · '+esc(x.c.groupe):''}<br><span class="muted">${fmtD(x.c.date)} · ${x.c.debut}–${x.c.fin}${x.type==='absence'?` · ${x.n} étudiant(s) absent(s)`:''}${x.type==='report'?` · ${x.c.present}/${x.c.expected} présents`:''}${x.done?' · <span class="done">déjà envoyé</span>':''}</span></div>`}
     <div class="row"><button class="small" data-pv="${i}">Préparer l’email</button><button class="ghost small" data-mk="${i}">${x.done?'Marquer à envoyer':'Marquer comme envoyé'}</button></div></div>`).join('')
@@ -711,17 +722,21 @@ async function buildMail(x){
   if(x.type==='change'){
     const since=(c.mails||{}).change||'';const ch={};for(const h of (c.history||[]).filter(h=>h.at>since))for(const d of h.changes){ch[d.field]=ch[d.field]||{from:d.from};ch[d.field].to=d.to;}
     v.changements=Object.entries(ch).filter(([k,d])=>d.from!==d.to).map(([k,d])=>`${FLBL[k]||k} : ${d.from||'—'} → ${d.to||'—'}`).join('\n');
-    if(c.emailEns)to=[c.emailEns];bcc=st.map(s=>s.email);
+    const t=tpl('change'),td=tpl('changeDean'),ens=c.emailEns||(c.enseignant&&teacherByName(c.enseignant)?.email)||'',dz=($('sDoyen').value||settings.doyenEmail||'').split(/[,;\s]+/).filter(Boolean);
+    return [{x,label:`Étudiants de ${c.promotion} (${st.length})`,to:[],bcc:st.map(s=>s.email),warn:st.length?'':'<p class="err">Aucune liste d’étudiants pour cette promotion.</p>',subject:fill(t.subject,v),body:fill(t.body,v)},
+      {x,label:`Enseignant : ${c.enseignant||'à préciser'}`,to:ens?[ens]:[],bcc:[],warn:ens?'':'<p class="err">Email de l’enseignant inconnu : ajoutez-le dans « Salles et enseignants » ou dans la séance.</p>',subject:fill(t.subject,v),body:fill(t.body,v)},
+      {x,label:'Doyen',to:dz,bcc:[],warn:dz.length?'':'<p class="err">Ajoutez l’email du doyen dans « Paramètres » ci-dessous.</p>',subject:fill(td.subject,v),body:fill(td.body,v)}];
   } else {
     const r=await get('admin/attendance?id='+encodeURIComponent(c.id));const rows=r.ok?r.rows:[];const by=new Map(rows.map(a=>[a.email,a]));
     const abs=st.filter(s=>!by.has(s.email)),late=st.filter(s=>{const a=by.get(s.email);return a&&!a.manual&&new Date(a.at)-startOf(c)>15*60000;});
     const p=st.length-abs.length;
     Object.assign(v,{inscrits:st.length,presents:p,absents:abs.length,taux:st.length?Math.round(p/st.length*100)+' %':'—',
       liste_absents:abs.map(s=>`- ${s.nom} ${s.prenom} (${s.email})`).join('\n')||'Aucun',liste_retards:late.map(s=>`- ${s.nom} ${s.prenom} (${fmtT(by.get(s.email).at)})`).join('\n')||'Aucune'});
-    if(x.type==='report')to=($('sScol').value||'').split(/[,;\s]+/).filter(Boolean);else bcc=abs.map(s=>s.email);
+    var cc=[];
+    if(x.type==='report'){to=($('sDoyen').value||settings.doyenEmail||'').split(/[,;\s]+/).filter(Boolean);cc=($('sScol').value||'').split(/[,;\s]+/).filter(Boolean);if(!to.length){to=cc;cc=[];}}else bcc=abs.map(s=>s.email);
   }
-  const t=tpl(x.type),warn=x.type==='report'&&!to.length?'<p class="err">Ajoutez l’email du gestionnaire de scolarité dans « Paramètres » ci-dessous.</p>':x.type==='change'&&!bcc.length?'<p class="err">Aucune liste d’étudiants pour cette promotion.</p>':'';
-  return {x,to,bcc,warn,subject:fill(t.subject,v),body:fill(t.body,v)};
+  const t=tpl(x.type),warn=x.type==='report'&&!to.length?'<p class="err">Ajoutez l’email du doyen et celui de la scolarité dans « Paramètres » ci-dessous.</p>':'';
+  return {x,to,cc:cc||[],bcc,label:x.type==='report'?'Doyen (copie : scolarité)':x.type==='absence'?`Étudiants absents (${bcc.length}), chacun en copie cachée`:'',warn,subject:fill(t.subject,v),body:fill(t.body,v)};
 }
 const dayLbl=d=>{const s=new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});return s[0].toUpperCase()+s.slice(1);};
 function planText(list){const out=[];let cur='';for(const c of list){if(c.date!==cur){cur=c.date;out.push((out.length?'\n':'')+dayLbl(c.date));}
@@ -740,15 +755,15 @@ async function buildPublish(x){
   return out;
 }
 function draftHTML(m,i){
-  const q=new URLSearchParams({to:m.to.join(';'),subject:m.subject,body:m.body});if(m.bcc.length)q.set('bcc',m.bcc.join(';'));
+  const q=new URLSearchParams({to:m.to.join(';'),subject:m.subject,body:m.body});if(m.cc&&m.cc.length)q.set('cc',m.cc.join(';'));if(m.bcc.length)q.set('bcc',m.bcc.join(';'));
   const href='https://outlook.office.com/mail/deeplink/compose?'+q.toString().replace(/\+/g,'%20');
   return `<div class="pv"><img src="/logo-fms.png" alt="" style="height:26px;display:block;margin-bottom:10px">${m.label?`<b style="color:var(--main)">${esc(m.label)}</b>`:''}${m.warn||''}
-   <p class="muted" style="margin:10px 0 0"><b>À :</b> ${esc(m.to.join('; ')||'—')}<br><b>Cci (${m.bcc.length}) :</b> ${m.bcc.length?esc(m.bcc.slice(0,6).join('; '))+(m.bcc.length>6?' …':''):'—'}<br><b>Objet :</b> ${esc(m.subject)}</p><pre>${esc(m.body)}</pre>
+   <p class="muted" style="margin:10px 0 0"><b>À :</b> ${esc(m.to.join('; ')||'—')}<br>${m.cc&&m.cc.length?`<b>Cc :</b> ${esc(m.cc.join('; '))}<br>`:''}<b>Cci (${m.bcc.length}) :</b> ${m.bcc.length?esc(m.bcc.slice(0,6).join('; '))+(m.bcc.length>6?' …':''):'—'}<br><b>Objet :</b> ${esc(m.subject)}</p><pre>${esc(m.body)}</pre>
    <div class="row" style="margin-top:12px"><a class="btn small" href="${esc(href)}" target="_blank">Ouvrir le brouillon dans Outlook</a>${m.bcc.length?`<button class="ghost small" data-cpb="${i}">Copier les destinataires Cci</button>`:''}<button class="ghost small" data-cpm="${i}">Copier le message avec le logo</button><span class="muted" data-msg="${i}"></span></div>
    <p class="muted" style="margin:8px 0 0;font-size:12.5px">Pour avoir le logo FMS dans l’email : copiez le message avec le logo, puis dans le brouillon Outlook sélectionnez le texte (Ctrl+A dans le corps) et collez (Ctrl+V).</p></div>`;
 }
 async function showMail(i){
-  const x=window.__eItems[i],ds=x.type==='publish'?await buildPublish(x):[await buildMail(x)];window.__drafts=ds;
+  const x=window.__eItems[i],ds=x.type==='publish'?await buildPublish(x):[await buildMail(x)].flat();window.__drafts=ds;
   $('ePrev2').innerHTML=`<div class="row" style="justify-content:space-between;margin-top:18px"><b style="color:var(--main)">${TLBL[x.type]} · ${ds.length>1?ds.length+' brouillons':'brouillon'}</b><button class="ghost small" id="pvClose">Fermer</button></div>`
     +ds.map(draftHTML).join('')+'<p class="muted" style="margin:10px 0 0">Chaque brouillon s’ouvre dans Outlook sans être envoyé. Vérifiez les destinataires avant de cliquer sur Envoyer, puis revenez cliquer sur « Marquer comme envoyé ».</p>';
   $('pvClose').onclick=()=>{$('ePrev2').innerHTML='';};
@@ -770,7 +785,7 @@ $('eList').addEventListener('click',async e=>{const p=e.target.closest('button[d
 $('ePromo').onchange=renderEmails;$('eDone').onchange=renderEmails;$('eWeek').onchange=loadEmails;
 $('ePrev').onclick=()=>{$('eWeek').value=addDays(mondayOf($('eWeek').value),-7);loadEmails();};
 $('eNext').onclick=()=>{$('eWeek').value=addDays(mondayOf($('eWeek').value),7);loadEmails();};
-$('sSave').onclick=async()=>{const r=await post('admin/settings',{scolariteEmail:$('sScol').value.trim(),signature:$('sSign').value});if(r.ok)settings=r.settings;$('sMsg').textContent=r.ok?'Enregistré.':r.error;};
+$('sSave').onclick=async()=>{const r=await post('admin/settings',{scolariteEmail:$('sScol').value.trim(),doyenEmail:$('sDoyen').value.trim(),signature:$('sSign').value});if(r.ok)settings=r.settings;$('sMsg').textContent=r.ok?'Enregistré.':r.error;};
 $('tSave').onclick=async()=>{const t={};Object.keys(TPL0).forEach(k=>t[k]={subject:document.querySelector(`[data-ts=${k}]`).value,body:document.querySelector(`[data-tb=${k}]`).value});
   const r=await post('admin/settings',{templates:t});if(r.ok)settings=r.settings;$('tMsg').textContent=r.ok?'Modèles enregistrés.':r.error;};
 $('tReset').onclick=()=>{Object.keys(TPL0).forEach(k=>{document.querySelector(`[data-ts=${k}]`).value=TPL0[k].subject;document.querySelector(`[data-tb=${k}]`).value=TPL0[k].body;});$('tMsg').textContent='Modèles par défaut rétablis : cliquez sur Enregistrer pour les garder.';};
@@ -1052,7 +1067,7 @@ function deanStats(){
   const dow={},slot={};sessions.forEach(x=>{const d=(new Date(x.date+'T12:00:00').getDay()+6)%7,o=dow[d]=dow[d]||{d,n:0,e:0,p:0};o.n++;o.e+=x.expected;o.p+=x.present;
     const sl=toMin(x.debut)<13*60?'Matin (avant 13 h)':'Après-midi (13 h et après)',q=slot[sl]=slot[sl]||{sl,n:0,e:0,p:0,late:0};q.n++;q.e+=x.expected;q.p+=x.present;q.late+=x.late||0;});
   const check=teaching.filter(x=>x.opened==null&&!x.pointages);
-  return {sessions,teaching,E,P,L,minutes,started,onTime,withOpen,teachers:Object.values(teachers).sort((a,b)=>b.m-a.m),risk,cancelled,promos,byP:Object.values(byP),byF:FILS.map(f=>byF[f]).filter(Boolean),byW:Object.values(byW).sort((a,b)=>a.w.localeCompare(b.w)),byMP:Object.values(byMP).filter(x=>x.e).sort((a,b)=>a.p/a.e-b.p/b.e),dow:Object.values(dow).sort((a,b)=>a.d-b.d),slot:Object.values(slot),check};}
+  return {students,sessions,teaching,E,P,L,minutes,started,onTime,withOpen,teachers:Object.values(teachers).sort((a,b)=>b.m-a.m),risk,cancelled,promos,byP:Object.values(byP),byF:FILS.map(f=>byF[f]).filter(Boolean),byW:Object.values(byW).sort((a,b)=>a.w.localeCompare(b.w)),byMP:Object.values(byMP).filter(x=>x.e).sort((a,b)=>a.p/a.e-b.p/b.e),dow:Object.values(dow).sort((a,b)=>a.d-b.d),slot:Object.values(slot),check};}
 function trendSVG(pts){
   if(pts.length<2)return '<p class="muted">Il faut au moins deux points de mesure sur la période pour tracer l’évolution.</p>';
   const W=900,H=230,L=44,R=16,T=14,B=34,x=i=>L+i*(W-L-R)/(pts.length-1),y=v=>T+(1-v/100)*(H-T-B);
@@ -1080,12 +1095,37 @@ function renderDean(){
   $('dTrendCard').hidden=dKind==='day';$('dTrendT').textContent=dKind==='week'?'Taux de présence jour par jour':'Taux de présence semaine par semaine';
   $('dTrend').innerHTML=trendSVG(S.byW);
   $('dMatP').innerHTML=`<thead><tr><th>Promotion</th><th>Matière</th><th>Enseignant(s)</th><th>Séances</th><th>Présences</th><th>Taux</th><th></th></tr></thead><tbody>${S.byMP.map(x=>`<tr><td>${esc(x.promo)}</td><td><span class="sw" style="display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px;background:${colorOf(x.name)}"></span><b>${esc(x.name)}</b></td><td style="font-size:13px">${esc([...x.profs].slice(0,3).join(', '))}</td><td>${x.n}</td><td>${x.p} / ${x.e}</td><td><b>${pct(x.p,x.e)} %</b></td><td style="width:20%">${barH(pct(x.p,x.e))}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Aucune séance avec liste d’étudiants sur cette période.</td></tr>'}</tbody>`;
-  $('dTeach').innerHTML=`<thead><tr><th>Enseignant</th><th>Promotions</th><th>Séances prévues</th><th>Démarrées</th><th>À l’heure</th><th>Retard moyen</th><th>Heures prévues</th><th>Heures assurées</th><th>Présence étudiants</th></tr></thead><tbody>${S.teachers.map(x=>`<tr><td><b>${esc(x.nom)}</b></td><td style="font-size:13px">${esc([...x.promos].join(', '))}</td><td>${x.n}</td><td>${x.st} <span class="muted">(${pct(x.st,x.n)} %)</span></td><td>${x.op?`${x.ot} / ${x.op}`:'—'}</td><td>${x.op?Math.round(x.delay/x.op)+' min':'—'}</td><td>${hrs(x.m)}</td><td><b>${hrs(x.mOk)}</b></td><td>${pctTxt(x.p,x.e)}</td></tr>`).join('')||'<tr><td colspan="9" class="muted">—</td></tr>'}</tbody>`;
+  window.__dS=S;
+  const q=normTxt($('dStuQ').value),SL=S.students.filter(x=>!q||normTxt(x.nom+' '+x.prenom+' '+x.email).includes(q)).sort((a,b)=>b.absences/b.seances-a.absences/a.seances||a.nom.localeCompare(b.nom));
+  $('dStu').innerHTML=`<thead><tr><th>Étudiant</th><th>Promotion</th><th>Séances</th><th>Présent</th><th>Absent</th><th>En retard</th><th>Taux de présence</th><th></th></tr></thead><tbody>${SL.slice(0,300).map(x=>`<tr data-se="${esc(x.email)}"><td><b>${esc(x.nom)} ${esc(x.prenom)}</b><br><span class="muted" style="font-size:12px">${esc(x.email)}</span></td><td>${esc(x.promotion)}</td><td>${x.seances}</td><td>${x.seances-x.absences}</td><td>${x.absences}</td><td>${x.retards||0}</td><td><b>${pct(x.seances-x.absences,x.seances)} %</b></td><td style="width:18%">${barH(pct(x.seances-x.absences,x.seances))}</td></tr>`).join('')||'<tr><td colspan="8" class="muted">Aucun étudiant (les listes de promotion doivent être enregistrées).</td></tr>'}</tbody>`;
+  $('dTeach').innerHTML=`<thead><tr><th>Enseignant</th><th>Promotions</th><th>Séances prévues</th><th>Démarrées</th><th>À l’heure</th><th>Retard moyen</th><th>Heures prévues</th><th>Heures assurées</th><th>Présence étudiants</th></tr></thead><tbody>${S.teachers.map(x=>`<tr data-te="${esc(x.nom)}"><td><b>${esc(x.nom)}</b></td><td style="font-size:13px">${esc([...x.promos].join(', '))}</td><td>${x.n}</td><td>${x.st} <span class="muted">(${pct(x.st,x.n)} %)</span></td><td>${x.op?`${x.ot} / ${x.op}`:'—'}</td><td>${x.op?Math.round(x.delay/x.op)+' min':'—'}</td><td>${hrs(x.m)}</td><td><b>${hrs(x.mOk)}</b></td><td>${pctTxt(x.p,x.e)}</td></tr>`).join('')||'<tr><td colspan="9" class="muted">—</td></tr>'}</tbody>`;
   $('dPromo').innerHTML=`<thead><tr><th>Promotion</th><th>Filière</th><th>Étudiants</th><th>Séances suivies</th><th>Taux de présence</th><th></th><th>En retard</th><th>Heures</th><th>Annulées</th><th>À suivre</th></tr></thead><tbody>${S.byP.sort((a,b)=>FILS.indexOf(a.f)-FILS.indexOf(b.f)||a.p.localeCompare(b.p)).map(o=>`<tr><td><b>${esc(o.p)}</b></td><td>${o.f}</td><td>${o.count||'<span class="pill">liste manquante</span>'}</td><td>${o.n}</td><td><b>${pctTxt(o.pr,o.e)}</b></td><td style="width:16%">${o.e?barH(pct(o.pr,o.e)):''}</td><td>${pctTxt(o.late,o.pr)}</td><td>${hrs(o.m)}</td><td>${o.cx||''}</td><td>${o.risk||''}</td></tr>`).join('')}</tbody>`;
   $('dDow').innerHTML=`<thead><tr><th>Jour</th><th>Séances</th><th>Taux</th><th></th></tr></thead><tbody>${S.dow.map(x=>`<tr><td><b>${JRS[x.d]}</b></td><td>${x.n}</td><td><b>${pctTxt(x.p,x.e)}</b></td><td style="width:40%">${barH(pct(x.p,x.e))}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">—</td></tr>'}</tbody>`;
   $('dSlot').innerHTML=`<thead><tr><th>Créneau</th><th>Séances</th><th>Taux</th><th>En retard</th></tr></thead><tbody>${S.slot.map(x=>`<tr><td><b>${x.sl}</b></td><td>${x.n}</td><td><b>${pctTxt(x.p,x.e)}</b></td><td>${pctTxt(x.late,x.p)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">—</td></tr>'}</tbody>`;
   $('dCheck').innerHTML=`<thead><tr><th>Date</th><th>Horaire</th><th>Promotion</th><th>Cours</th><th>Enseignant</th><th>Salle</th></tr></thead><tbody>${S.check.slice().sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut)).slice(0,40).map(x=>`<tr><td>${fmtD(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${esc(x.promotion)}</td><td>${esc(x.cours)}</td><td>${esc(x.enseignant)}</td><td>${esc(x.salle||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucune : toutes les séances ont démarré.</td></tr>'}</tbody>`;
 }
+$('dStuQ').oninput=()=>dData&&renderDean();
+let dmRows=null,dmName='';
+function openModal(title,sub,tiles,head,rows,xl){$('dmT').textContent=title;$('dmS').textContent=sub;$('dmTiles').innerHTML=tiles.map(([v,l,c])=>`<div class="tile ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('dmTable').innerHTML=`<thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${head.length}" class="muted">Aucune séance sur cette période.</td></tr>`}</tbody>`;dmRows=xl;dmName=title;$('dModal').hidden=false;}
+$('dmC').onclick=()=>{$('dModal').hidden=true;};$('dModal').addEventListener('click',e=>{if(e.target.id==='dModal')$('dModal').hidden=true;});
+$('dmX').onclick=()=>{if(dmRows)xlsx(`${dmName} ${dData.from} au ${dData.to}`,dmRows[0],dmRows.slice(1));};
+$('dTeach').addEventListener('click',e=>{const r=e.target.closest('tr[data-te]');if(!r)return;const name=r.dataset.te,S=window.__dS;
+  const L=S.teaching.filter(x=>x.enseignant.split(/\s*\/\s*/).some(n=>teachKey(n)===name)).sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut));
+  const m=L.reduce((a,x)=>a+x.minutes,0),ok=L.filter(x=>x.opened!=null||x.pointages),mOk=ok.reduce((a,x)=>a+x.minutes,0),op=L.filter(x=>x.opened!=null);
+  const st=x=>x.opened!=null?(x.opened<=5?'<span class="pill ok">à l’heure</span>':`<span class="pill">+${x.opened} min</span>`):x.pointages?'<span class="pill ok">pointages</span>':'<span class="pill warn">non démarrée</span>';
+  const se=x=>S.sessions.find(y=>y.date===x.date&&y.debut===x.debut&&y.promotion===x.promotion&&y.cours===x.cours);
+  openModal(name,`Heures enseignées du ${fmtD(dData.from)} au ${fmtD(dData.to)}`,[[hrs(m),'heures prévues'],[hrs(mOk),'heures assurées'],[L.length,'séances'],[pctTxt(ok.length,L.length),'séances démarrées'],[op.length?Math.round(op.reduce((a,x)=>a+x.opened,0)/op.length)+' min':'—','retard moyen au démarrage']],
+    ['Date','Horaire','Durée','Promotion','Cours','Salle','Démarrage','Présents'],
+    L.map(x=>{const s2=se(x);return `<tr><td>${fmtD(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${hrs(x.minutes)}</td><td>${esc(x.promotion)}${x.groupe?' · '+esc(x.groupe):''}</td><td>${esc(x.cours)}</td><td>${esc(x.salle||'')}</td><td>${st(x)}</td><td>${s2?s2.present+' / '+s2.expected:x.pointages}</td></tr>`;}),
+    [['Date','Début','Fin','Durée (h)','Promotion','Cours','Salle','Démarrage (min)','Pointages'],...L.map(x=>[x.date,x.debut,x.fin,+(x.minutes/60).toFixed(2),x.promotion,x.cours,x.salle||'',x.opened??'',x.pointages])]);});
+$('dStu').addEventListener('click',async e=>{const r=e.target.closest('tr[data-se]');if(!r)return;
+  const g=await get(`admin/student?email=${encodeURIComponent(r.dataset.se)}&from=${dData.from}&to=${dData.to>todayStr()?todayStr():dData.to}`);if(!g.ok)return alert(g.error);
+  const R=g.rows,p=R.filter(x=>x.present).length,s0=g.student;
+  openModal(`${s0.nom} ${s0.prenom}`,`${s0.promotion} · ${s0.email} · du ${fmtD(dData.from)} au ${fmtD(dData.to)}`,[[pctTxt(p,R.length),'taux de présence'],[R.length,'séances'],[p,'présent'],[R.length-p,'absent',R.length-p?'warn':''],[R.filter(x=>x.late).length,'en retard']],
+    ['Date','Horaire','Cours','Enseignant','Salle','Statut'],
+    R.map(x=>`<tr><td>${fmtD(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${esc(x.cours)}</td><td>${esc(x.enseignant||'')}</td><td>${esc(x.salle||'')}</td><td>${x.present?(x.late?'<span class="pill">présent, en retard</span>':'<span class="pill ok">présent</span>'):'<span class="pill warn">absent</span>'}</td></tr>`),
+    [['Date','Début','Fin','Cours','Enseignant','Salle','Statut'],...R.map(x=>[x.date,x.debut,x.fin,x.cours,x.enseignant||'',x.salle||'',x.present?(x.late?'Présent (retard)':'Présent'):'Absent'])]);});
 $('dExport').onclick=()=>{if(!dData)return;const S=deanStats(),wb=XLSX.utils.book_new();
   const add=(n,h,rows)=>{const ws=XLSX.utils.aoa_to_sheet([h,...rows]);ws['!cols']=h.map(x=>({wch:Math.max(12,x.length+4)}));XLSX.utils.book_append_sheet(wb,ws,n);};
   add('Matières par promotion',['Promotion','Matière','Enseignant(s)','Séances','Présences','Attendus','Taux (%)'],S.byMP.map(x=>[x.promo,x.name,[...x.profs].join(', '),x.n,x.p,x.e,pct(x.p,x.e)]));
