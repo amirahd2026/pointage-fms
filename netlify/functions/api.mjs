@@ -114,6 +114,15 @@ async function* weeksBetween(from, to) {
     const d = new Date(m + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 7); m = d.toISOString().slice(0, 10);
   }
 }
+// Code de présence à 4 chiffres : change chaque minute, valable de 10 min avant le début à 15 min après
+const CODE_BEFORE_MS = 10 * 60000, CODE_AFTER_MS = Number(process.env.CODE_AFTER_MIN || 15) * 60000;
+const codeFor = (id, slot) => String(parseInt(createHmac("sha256", SECRET).update(`code:${id}:${slot}`).digest("hex").slice(0, 8), 16) % 10000).padStart(4, "0");
+const projKey = (promo) => linkToken("proj", promo);
+const codeWindow = (c) => { const st = startedAt(c); return [st - CODE_BEFORE_MS, st + CODE_AFTER_MS]; };
+const isoDay = (ms) => new Date(ms + (Number(String(process.env.TZ_OFFSET || "+00:00").replace(/:.*/, "")) * 3600000)).toISOString().slice(0, 10);
+async function promoCoursesOn(promo, day) {
+  return (await getWeek(mondayOf(day))).courses.filter((c) => c.promotion === promo && c.date === day && c.status !== "draft" && !c.cancelled && !EXT_RE.test(c.cours));
+}
 async function getUsers() { return ((await store().get("settings/users", { type: "json" })) || {}).users || []; }
 async function whoAmI(key) {
   if (isAdmin(key)) return { id: "main", name: "Administrateur principal", role: "super", all: true, promos: [] };
@@ -227,6 +236,65 @@ export default async (req) => {
       return json({ ok: true, at: record.at, name, distance_m: record.distance_m, onCampus: true, portal: { e: email, t: linkToken("etu", email) } });
     }
 
+    // ---------- Projecteur : code et QR de la séance (enseignant ou délégué, avec le lien de la promotion) ----------
+    if (route === "public/projector" && req.method === "GET") {
+      const promo = clean(url.searchParams.get("promo"), 60);
+      if (!promo || !sameText(url.searchParams.get("k") || "", projKey(promo))) return fail("Lien de projection invalide. Demandez le lien de votre promotion à la scolarité.", 401);
+      const now = Date.now(), day = isoDay(now);
+      const today = (await promoCoursesOn(promo, day)).sort((a, b) => a.debut.localeCompare(b.debut));
+      const pub = (c) => { const [o, e] = codeWindow(c); return { id: c.id, cours: c.cours, groupe: c.groupe, salle: c.salle, enseignant: c.enseignant, date: c.date, debut: c.debut, fin: c.fin, opensAt: o, closesAt: e }; };
+      const open = today.filter((c) => { const [o, e] = codeWindow(c); return now >= o && now <= e; });
+      // codes de toute la fenêtre envoyés d'avance : l'écran continue de tourner si le réseau de la salle coupe
+      const withCodes = open.map((c) => { const x = pub(c), out = []; for (let m = Math.floor(x.opensAt / 60000); m <= Math.floor(x.closesAt / 60000); m++) out.push([m, codeFor(c.id, m)]); return { ...x, codes: out }; });
+      const next = today.map(pub).filter((x) => x.opensAt > now)[0] || null;
+      return json({ ok: true, promo, now, open: withCodes, next, later: today.map(pub).filter((x) => x.opensAt > now).slice(1, 4) });
+    }
+    // ---------- Pointage par code (tapé ou scanné), possible hors connexion puis envoyé plus tard ----------
+    if (route === "checkin-code" && req.method === "POST") {
+      const name = clean(body.name, 80);
+      const email = clean(body.email, 120).toLowerCase();
+      const code = clean(body.code, 8).replace(/\D/g, "");
+      if (name.length < 3) return fail("Indiquez votre nom et prénom.");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("Adresse email invalide.");
+      const domain = email.split("@")[1];
+      if (DOMAINS.length && !DOMAINS.includes(domain)) return fail(`Utilisez votre adresse email ${DOMAINS.map((d) => "@" + d).join(" ou ")}.`);
+      if (code.length !== 4) return fail("Le code de présence a 4 chiffres.");
+      const now = Date.now();
+      // pointage saisi sans réseau : on retient l'heure de saisie sur le téléphone (48 h maximum)
+      const offline = !!body.offline;
+      let T = now;
+      if (offline) { const at = Number(body.at); if (!Number.isFinite(at) || at > now + 120000 || now - at > 48 * 3600000) return fail("Pointage hors connexion trop ancien : il doit être envoyé dans les 48 heures."); T = at; }
+      let promo = null;
+      for (const p of await listJSON("promos/")) if (p.students.some((x) => x.email === email)) { promo = p.name; break; }
+      if (!promo) return fail("Votre email ne figure dans aucune liste de promotion. Vérifiez-le ou contactez la scolarité.", 404);
+      const lat = Number(body.lat), lng = Number(body.lng), acc = Math.max(0, Number(body.acc) || 0);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return fail("Activez la localisation de votre téléphone pour pointer.");
+      const dist = distanceM(lat, lng, CAMPUS_LAT, CAMPUS_LNG);
+      if (dist - Math.min(acc, 300) > RADIUS_M) return fail("Vous devez être sur le campus UM6P de Benguerir pour pointer.", 403);
+      const tol = offline ? 3 : 1, slot = Math.floor(T / 60000);
+      const cands = (await promoCoursesOn(promo, isoDay(T))).filter((c) => { const [o, e] = codeWindow(c); return T >= o - tol * 60000 && T <= e + 60000; });
+      if (!cands.length) return fail(`Aucun cours de ${promo} n'est ouvert au pointage en ce moment. Le code est accepté de 10 minutes avant le début jusqu'à 15 minutes après.`, 410);
+      let course = null;
+      for (const c of cands) for (let d = -tol; d <= tol && !course; d++) if (sameText(code, codeFor(c.id, slot + d))) course = c;
+      if (!course) {
+        const fk = `codefail/${cands[0].id}/${email}`, n = ((await s.get(fk, { type: "json" }))?.n || 0) + 1;
+        await s.setJSON(fk, { n });
+        if (n > 5) return fail("Trop de codes erronés pour ce cours. Signalez-vous à l'enseignant.", 429);
+        return fail("Code incorrect ou expiré. Tapez le code affiché en ce moment au tableau.");
+      }
+      const id = course.id, device = clean(body.device, 64) || "inconnu";
+      const record = { session: id, name, email, at: new Date(T).toISOString(), distance_m: Math.round(dist), device, method: "code", ...(offline ? { offline: true, receivedAt: new Date(now).toISOString() } : {}) };
+      const byEmail = await s.setJSON(`checkins/${id}/${email}`, record, { onlyIfNew: true });
+      const out = { ok: true, name, cours: course.cours, promo, debut: course.debut, portal: { e: email, t: linkToken("etu", email) } };
+      if (!byEmail.modified) { const prev = await s.get(`checkins/${id}/${email}`, { type: "json" }); return json({ ...out, already: true, at: prev?.at }); }
+      const byDevice = await s.setJSON(`devices/${id}/${device}`, { email }, { onlyIfNew: true });
+      if (!byDevice.modified && device !== "inconnu") {
+        const owner = await s.get(`devices/${id}/${device}`, { type: "json" });
+        if (owner?.email !== email) { await s.delete(`checkins/${id}/${email}`); return fail("Ce téléphone a déjà servi à pointer une autre personne pour ce cours.", 409); }
+      }
+      return json({ ...out, at: record.at, offline });
+    }
+
     // ---------- Planning publié (consultation libre, sans données d'étudiants) ----------
     if (route === "public/week" && req.method === "GET") {
       const promo = clean(url.searchParams.get("promo"), 60);
@@ -284,7 +352,9 @@ export default async (req) => {
         sessions.push({ ...pub(c), minutes: Math.max(0, toMin(c.fin) - toMin(c.debut)), pointages: count[c.id] || 0 });
       }
       sessions.sort((a, b) => (b.date + b.debut).localeCompare(a.date + a.debut));
-      return json({ ok: true, name: teacher.nom, email, monday, week, sessions, from: yearStart(), colors: refs.colors || {} });
+      const proj = {};
+      for (const c of week) proj[c.promotion] = projKey(c.promotion);
+      return json({ ok: true, name: teacher.nom, email, monday, week, sessions, proj, from: yearStart(), colors: refs.colors || {} });
     }
 
     // ---------- Administration ----------
@@ -296,6 +366,11 @@ export default async (req) => {
     if (me.readonly && (req.method === "POST" || ["admin/token", "admin/links"].includes(route) || route.startsWith("admin/users"))) return fail("Votre accès est en lecture seule.", 403);
     // Liens personnels à transmettre (enseignants, étudiants d'une promotion)
     if (route === "admin/links" && req.method === "GET") {
+      if (url.searchParams.get("type") === "projector") {
+        const promos = (await listJSON("promos/")).map((p) => p.name);
+        const all = [...new Set([...Object.values(FILIERES).flat(), ...promos])].filter((p) => can(p));
+        return json({ ok: true, links: all.map((p) => ({ promo: p, k: projKey(p) })) });
+      }
       if (url.searchParams.get("type") === "student") {
         const promo = clean(url.searchParams.get("promo"), 60);
         if (!can(promo)) return fail(`Vous n'avez pas accès à la promotion ${promo}.`, 403);

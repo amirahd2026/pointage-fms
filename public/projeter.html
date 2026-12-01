@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Code de présence – FMS UM6P</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+body{background:#fff}
+.pj{min-height:100vh;display:flex;flex-direction:column}
+.pj .logobar{display:flex;justify-content:space-between;align-items:center}
+.pj .logobar .clock{font-size:22px;font-weight:700;color:var(--main)}
+.stage{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:4vw;align-items:center;padding:3vh 5vw}
+.info .promo{font-size:clamp(14px,1.6vw,22px);letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.info h1{font-size:clamp(26px,3.4vw,52px);line-height:1.15;margin:8px 0 14px;color:var(--main)}
+.info .meta{font-size:clamp(15px,1.6vw,22px);color:var(--ink);line-height:1.6}
+.info .meta b{display:inline-block;min-width:90px;color:var(--muted);font-size:.75em;letter-spacing:1px;text-transform:uppercase}
+.howto{margin-top:3vh;background:var(--cream);border-radius:18px;padding:18px 22px;font-size:clamp(15px,1.5vw,21px);line-height:1.55}
+.howto .url{font-weight:700;color:var(--main);font-size:1.15em}
+.codebox{text-align:center}
+.codebox .lbl{font-size:clamp(14px,1.4vw,20px);letter-spacing:3px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.code{font-size:clamp(80px,12vw,190px);font-weight:700;letter-spacing:.12em;color:var(--main);line-height:1;margin:6px 0 10px;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:6px;background:#e3eae5;overflow:hidden;max-width:420px;margin:0 auto}
+.bar i{display:block;height:100%;background:var(--bright);transition:width 1s linear}
+#qr{margin:20px auto 8px;width:min(30vw,300px);aspect-ratio:1}
+#qr svg{width:100%;height:100%}
+.closes{font-size:clamp(14px,1.4vw,20px);color:var(--muted);margin-top:8px}
+.closes.warn{color:#c56a12;font-weight:700}
+.tabsP{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.wait{max-width:900px;margin:8vh auto;text-align:center;padding:0 5vw}
+.wait h1{color:var(--main);font-size:clamp(26px,3vw,44px)}
+.wait p{font-size:clamp(16px,1.6vw,22px)}
+.net{position:fixed;bottom:10px;right:14px;font-size:12px;color:var(--muted)}
+@media(max-width:800px){.stage{grid-template-columns:1fr}#qr{width:60vw}}
+</style>
+</head>
+<body>
+<div class="pj">
+  <div class="logobar"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"><span class="clock" id="clock"></span></div>
+  <div id="main"><div class="wait"><p class="muted">Chargement…</p></div></div>
+</div>
+<div class="net" id="net"></div>
+<script>
+{
+const $=i=>document.getElementById(i),q=new URLSearchParams(location.search);
+const promo=q.get('promo')||'',k=q.get('k')||'';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm=ms=>new Date(ms).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+let D=null,skew=0,pick=0,lastOk=0,lastQR='';
+async function load(){
+  try{
+    const r=await fetch(`/api/public/projector?promo=${encodeURIComponent(promo)}&k=${encodeURIComponent(k)}`,{cache:'no-store'}).then(r=>r.json());
+    if(!r.ok){$('main').innerHTML=`<div class="wait"><h1>Lien invalide</h1><p>${esc(r.error)}</p></div>`;D=null;return;}
+    skew=r.now-Date.now();D=r;lastOk=Date.now();if(pick>=r.open.length)pick=0;lastQR='';render();
+  }catch(e){/* pas de réseau : on garde les codes déjà reçus */}
+}
+function render(){
+  if(!D)return;
+  const now=Date.now()+skew,open=D.open.filter(c=>now<=c.closesAt+30000);
+  if(!open.length){
+    const n=D.next;
+    $('main').innerHTML=`<div class="wait"><div class="promo muted" style="letter-spacing:2px;text-transform:uppercase;font-weight:700">${esc(D.promo)}</div>${n?`<h1>Prochain cours : ${esc(n.cours)}</h1><p>${n.debut}–${n.fin}${n.salle?' · '+esc(n.salle):''}${n.enseignant?' · '+esc(n.enseignant):''}</p><p class="muted">Le code de présence s’affichera ici à ${hm(n.opensAt)}, 10 minutes avant le début. Laissez cette page ouverte.</p>`:`<h1>Aucun autre cours aujourd’hui</h1><p class="muted">Cette page affiche automatiquement le code de présence de chaque cours de ${esc(D.promo)}, de 10 minutes avant le début jusqu’à 15 minutes après.</p>`}</div>`;
+    lastQR='';return;}
+  const c=open[Math.min(pick,open.length-1)],m=Math.floor(now/60000),hit=c.codes.find(x=>x[0]===m);
+  const closed=now>c.closesAt,code=closed?'––––':(hit?hit[1]:'––––'),left=60-Math.floor(now/1000)%60,minsLeft=Math.ceil((c.closesAt-now)/60000);
+  const url=`${location.origin}/code.html?code=${code}`;
+  const head=open.length>1?`<div class="tabsP">${open.map((x,i)=>`<button class="${i===Math.min(pick,open.length-1)?'':'ghost'} small" data-pk="${i}">${esc(x.groupe||x.cours)}</button>`).join('')}</div>`:'';
+  if(!$('codeNow')||$('main').dataset.c!==c.id){
+    $('main').dataset.c=c.id;
+    $('main').innerHTML=`<div class="stage"><div class="info">${head}<div class="promo">${esc(D.promo)}${c.groupe?' · '+esc(c.groupe):''}</div><h1>${esc(c.cours)}</h1>
+      <div class="meta"><div><b>Horaire</b>${c.debut}–${c.fin}</div>${c.enseignant?`<div><b>Prof</b>${esc(c.enseignant)}</div>`:''}${c.salle?`<div><b>Salle</b>${esc(c.salle)}</div>`:''}</div>
+      <div class="howto">Scannez le QR code, ou ouvrez <span class="url">${esc(location.host)}</span> et tapez le code.<br>Pas de réseau ? Pointez quand même : votre pointage sera envoyé dès que votre téléphone retrouvera du réseau.</div></div>
+      <div class="codebox"><div class="lbl">Code de présence</div><div class="code" id="codeNow"></div><div class="bar"><i id="barI"></i></div><div id="qr"></div><div class="closes" id="closes"></div></div></div>`;
+    lastQR='';}
+  $('codeNow').textContent=code;$('barI').style.width=(left/60*100)+'%';
+  $('closes').className='closes'+(minsLeft<=3&&!closed?' warn':'');
+  $('closes').textContent=closed?'Pointage fermé pour ce cours.':now<Date.parse(c.date+'T00:00:00')?'':`Le code change chaque minute · pointage ouvert jusqu’à ${hm(c.closesAt)} (encore ${minsLeft} min)`;
+  if(url!==lastQR&&window.qrcode){const g=qrcode(0,'M');g.addData(url);g.make();$('qr').innerHTML=g.createSvgTag({cellSize:6,margin:2,scalable:true});lastQR=url;}
+  if(closed)$('qr').innerHTML='';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b){pick=+b.dataset.pk;$('main').dataset.c='';render();}});
+setInterval(()=>{$('clock').textContent=hm(Date.now()+skew);render();$('net').textContent=Date.now()-lastOk>90000&&lastOk?'Hors connexion : les codes continuent de s’afficher':'';},1000);
+setInterval(load,30000);
+load();
+}
+</script>
+</body>
+</html>
