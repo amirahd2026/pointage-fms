@@ -22,6 +22,22 @@ td input.cell.saved{border-color:var(--bright);background:#eef8f0}
 .miss{background:#fcebd9}
 .wrap{max-width:1500px}
 [hidden]{display:none!important}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.tile{background:var(--cream);border-radius:14px;padding:14px 16px}
+.tile b{display:block;font-size:28px;line-height:1.1;color:var(--main)}
+.tile span{font-size:13px;color:var(--muted)}
+.tile.warn b{color:#c56a12}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.fcard{border:2px solid var(--line);border-radius:14px;padding:14px 16px}
+.fcard h3{margin:0 0 8px;font-size:16px;color:var(--main)}
+.legend .sw{margin-right:6px}
+.fcard .big{font-size:26px;font-weight:700;color:var(--ink)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:0 20px}
+.acbox{position:fixed;z-index:60;background:#fff;border:2px solid var(--bright);border-radius:12px;box-shadow:0 10px 30px rgba(0,60,40,.18);max-height:300px;overflow:auto;padding:4px}
+.acbox div{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+.acbox div small{display:block;color:var(--muted);font-size:12px}
+.acbox div.on,.acbox div:hover{background:#e6f4ea}
+body.ro #pubBar,body.ro #edSave,body.ro #edDel,body.ro .legend input,body.ro #manualCmp{display:none!important}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .chips .lbl{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:1px;text-transform:uppercase;min-width:130px}
 button.chip{min-height:34px;padding:0 14px;font-size:13px;background:#fff;color:var(--main);border:2px solid var(--line)}
@@ -76,7 +92,8 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
 </style>
 </head>
 <body>
-<div class="top"><div class="brand">UM6P · FMS · ADMINISTRATION</div><h1>Planning et pointage</h1></div>
+<div class="logobar"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"></div>
+<div class="top"><div class="brand">UM6P · FMS · ADMINISTRATION</div><h1>Planning et pointage</h1><div class="who" id="who" hidden></div></div>
 <div class="wrap">
 
   <div class="card" id="login" hidden>
@@ -88,6 +105,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
 
   <div id="app" hidden>
     <div class="tabs" role="tablist">
+      <button data-tab="dean" id="deanTab" hidden>Tableau de bord</button>
       <button data-tab="planning" class="on">Planning</button>
       <button data-tab="presences">Présences par promotion</button>
       <button data-tab="import">Importer un planning</button>
@@ -96,10 +114,49 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
       <button data-tab="emails">Emails</button>
       <button data-tab="kpis">KPIs scolarité</button>
       <button data-tab="events">Événements</button>
+      <button data-tab="links">Espaces étudiants et enseignants</button>
       <button data-tab="access" id="accessTab" hidden>Accès</button>
       <span class="muted" id="meName" style="margin-left:auto;align-self:center;font-size:13px"></span>
-      <button class="ghost" id="logout">Se déconnecter</button>
+      <button class="ghost" id="logout" style="margin-left:auto">Se déconnecter</button>
     </div>
+
+    <!-- TABLEAU DE BORD DU DOYEN -->
+    <section id="t-dean" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div><h2 style="margin:0">Tableau de bord de la faculté</h2><p class="muted" style="margin:4px 0 0" id="dPeriod"></p></div>
+          <div class="row" id="dPresets"><button class="chip" data-dk="week">Cette semaine</button><button class="chip" data-dk="month">Ce mois</button><button class="chip" data-dk="sem">Ce semestre</button><button class="chip on" data-dk="year">Depuis la rentrée</button><button class="ghost small" id="dExport">Exporter (Excel)</button></div>
+        </div>
+        <div class="tiles" id="dTiles" style="margin-top:16px"></div>
+      </div>
+      <div class="card"><h2>Par filière</h2><div class="fgrid" id="dFil"></div></div>
+      <div class="card"><h2>Taux de présence semaine par semaine</h2><div id="dTrend"></div></div>
+      <div class="card"><h2>Par promotion</h2><div style="overflow-x:auto"><table id="dPromo"></table></div></div>
+      <div class="grid2">
+        <div class="card"><h2>Matières les moins suivies</h2><div style="overflow-x:auto"><table id="dMat"></table></div></div>
+        <div class="card"><h2>Heures enseignées (10 premiers)</h2><div style="overflow-x:auto"><table id="dTeach"></table></div></div>
+      </div>
+      <p class="muted">Calculé sur les séances publiées, non annulées et déjà commencées (stages et externats exclus). Le taux de présence porte sur les promotions dont la liste d’étudiants est enregistrée. « À suivre » : plus de 20 % d’absences sur au moins 4 séances.</p>
+    </section>
+
+    <!-- ESPACES ÉTUDIANTS ET ENSEIGNANTS -->
+    <section id="t-links" hidden>
+      <div class="card">
+        <h2>Espaces personnels</h2>
+        <p class="muted" style="margin-top:-4px">Chaque étudiant et chaque enseignant a un lien personnel, sans mot de passe, impossible à deviner. L’étudiant y voit son planning et ses présences et absences ; l’enseignant y voit son planning par promotion et ses heures enseignées. Les étudiants reçoivent leur lien automatiquement après leur premier pointage.</p>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0">Liens des enseignants</h2>
+          <div class="row"><input id="lSearch" placeholder="Rechercher un enseignant" style="width:260px"><button class="ghost small" id="lExportT">Exporter tous les liens (Excel)</button></div></div>
+        <div id="lDraft"></div>
+        <div style="overflow-x:auto;margin-top:12px"><table id="lTeach"></table></div>
+      </div>
+      <div class="card">
+        <h2>Liens des étudiants d’une promotion</h2>
+        <p class="muted" style="margin-top:-4px">Pour envoyer à chacun son lien sans attendre un pointage : exportez le fichier, puis faites un publipostage Outlook (Word › Publipostage › Messages électroniques) avec la colonne « Lien ».</p>
+        <div class="row"><select id="lPromo" style="width:auto"></select><button class="small" id="lExportS">Exporter les liens de la promotion (Excel)</button><span class="muted" id="lMsg"></span></div>
+      </div>
+    </section>
 
     <!-- PLANNING -->
     <section id="t-planning">
@@ -230,7 +287,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
     <section id="t-access" hidden>
       <div class="card">
         <h2>Accès à la plateforme</h2>
-        <p class="muted" style="margin-top:-4px">Chaque personne reçoit un code personnel. Un responsable de promotion ne voit et ne modifie que le planning, les présences et les emails de ses promotions. Un administrateur a accès à toutes les promotions. Seul le code principal permet de gérer ces accès.</p>
+        <p class="muted" style="margin-top:-4px">Chaque personne reçoit un code personnel. Un gestionnaire de scolarité gère toutes les promotions de sa filière (Médecine, Pharmacie, Soins infirmiers, Kinésithérapie). Un responsable de promotion ne gère que les promotions choisies. Le doyen voit le tableau de bord, les KPIs, le planning et les présences de toute la faculté, sans rien pouvoir modifier. Un administrateur a accès à tout. Seul le code principal permet de gérer ces accès.</p>
         <div style="overflow-x:auto"><table id="uList"></table></div>
       </div>
       <div class="card">
@@ -238,9 +295,10 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
         <div class="grid">
           <div><label for="uName">Nom et prénom</label><input id="uName"></div>
           <div><label for="uEmail">Email (pour lui envoyer son code)</label><input id="uEmail" type="email" placeholder="prenom.nom@um6p.ma"></div>
-          <div><label for="uRole">Rôle</label><select id="uRole"><option value="responsable">Responsable de promotion(s)</option><option value="admin">Administrateur (toutes les promotions)</option></select></div>
+          <div><label for="uRole">Rôle</label><select id="uRole"><option value="scolarite">Gestionnaire de scolarité (par filière)</option><option value="responsable">Responsable de promotion(s)</option><option value="doyen">Doyen (tableau de bord, lecture seule)</option><option value="admin">Administrateur (toutes les promotions)</option></select></div>
         </div>
-        <div id="uPromoBox"><label>Promotions dont la personne est responsable</label><div id="uPromos"></div></div>
+        <div id="uFilBox"><label>Filières gérées</label><div class="chips" id="uFils"></div></div>
+        <div id="uPromoBox" hidden><label>Promotions dont la personne est responsable</label><div id="uPromos"></div></div>
         <div class="row" style="margin-top:14px"><button id="uSave">Créer l’accès</button><button class="ghost" id="uCancel" hidden>Annuler la modification</button><span class="muted" id="uMsg"></span></div>
         <div id="uCode"></div>
       </div>
@@ -250,7 +308,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
     <section id="t-refs" hidden>
       <div class="card">
         <h2>Salles et enseignants</h2>
-        <p class="muted" style="margin-top:-4px">Ces listes apparaissent en choix lors de la saisie du planning (on peut toujours taper une autre valeur). L’email de l’enseignant se remplit tout seul quand on le choisit.</p>
+        <p class="muted" style="margin-top:-4px">Lors de la saisie du planning, la salle se choisit uniquement dans cette liste. Pour l’enseignant, il suffit de taper quelques lettres de son nom : la liste s’affiche et son email se remplit tout seul.</p>
         <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
           <div><label for="rRooms">Salles (une par ligne)</label><textarea id="rRooms" rows="14" placeholder="Amphi TC-1-03&#10;T3-1-03&#10;Salle de simulation"></textarea></div>
           <div><label for="rTeach">Enseignants (une ligne par enseignant : Nom ; email, ou liste copiée depuis Outlook)</label><textarea id="rTeach" rows="14" placeholder="Pr Nasser LAOUALI ; nasser.laouali@um6p.ma&#10;Dr El BAIRI ; elbairi@um6p.ma"></textarea>
@@ -273,8 +331,8 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
           <div><label for="edDebut">Début</label><input type="time" id="edDebut" step="300"></div>
           <div><label for="edFin">Fin</label><input type="time" id="edFin" step="300"></div>
         </div>
-        <label for="edSalle">Salle</label><input id="edSalle" list="dlRooms" autocomplete="off" placeholder="Choisir dans la liste ou saisir">
-        <label for="edEns">Enseignant</label><input id="edEns" list="dlTeach" autocomplete="off" placeholder="Choisir dans la liste ou saisir">
+        <label for="edSalle">Salle</label><select id="edSalle"></select>
+        <label for="edEns">Enseignant</label><input id="edEns" data-ac="teacher" autocomplete="off" placeholder="Tapez le nom : la liste s’affiche">
         <label for="edEmail">Email de l’enseignant</label><input id="edEmail" type="email" placeholder="se remplit tout seul si l’enseignant est connu">
         <label for="edColor">Couleur de la matière (s’applique à tous ses cours)</label><input id="edColor" type="color" style="width:90px;height:44px;padding:4px">
         <div class="err" id="edErr"></div><div id="edWarn"></div>
@@ -324,7 +382,12 @@ async function start(){
   if(ME.promos){const ok=p=>ME.promos.includes(p);PROMOS.splice(0,PROMOS.length,...PROMOS.filter(ok));
     for(const g of GROUPS)g[1].splice(0,g[1].length,...g[1].filter(ok));for(let i=GROUPS.length-1;i>=0;i--)if(!GROUPS[i][1].length)GROUPS.splice(i,1);
     document.querySelector('.tabs button[data-tab=events]').hidden=true;$('sCard').hidden=true;$('tCard').hidden=true;}
-  $('accessTab').hidden=ME.role!=='super';$('meName').textContent=ME.name?`Connecté : ${ME.name}`:'';
+  $('accessTab').hidden=ME.role!=='super';
+  $('meName').textContent=ME.name?`Connecté : ${ME.name}${ME.role==='scolarite'&&ME.filieres.length?' · Scolarité '+ME.filieres.join(', '):ME.role==='doyen'?' · Doyen (consultation)':''}`:'';
+  $('deanTab').hidden=!!ME.promos;
+  const WHO={super:['Administrateur principal','Toutes les promotions · gestion des accès'],admin:['Administrateur','Toutes les promotions'],doyen:['Doyen','Toute la faculté · consultation seule'],scolarite:['Gestionnaire de scolarité','Filière '+(ME.filieres||[]).join(', ')],responsable:['Responsable de promotion',(ME.promos||[]).join(', ')]}[ME.role]||[ME.role,''];
+  $('who').innerHTML=`<small>Accès</small><b>${esc(WHO[0])}</b><span>${esc(ME.name)}${WHO[1]?' · '+esc(WHO[1]):''}</span>`;$('who').hidden=false;$('meName').hidden=true;
+  if(ME.readonly){document.body.classList.add('ro');['import','promos','refs','emails','events','links'].forEach(t=>{document.querySelector(`.tabs button[data-tab=${t}]`).hidden=true;});}
   if(!PROMOS.length){$('app').innerHTML='<div class="card"><p class="err" style="margin:0">Aucune promotion n’est rattachée à votre accès. Contactez l’administrateur.</p></div>';return;}
   $('promoFilter').innerHTML+=PROMOS.map(p=>`<option>${p}</option>`).join('');
   $('pPromo').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');
@@ -337,20 +400,23 @@ async function start(){
   $('ndate').value=new Date().toISOString().slice(0,10);
   $('weekDate').value=mondayOf(new URLSearchParams(location.search).get('semaine')||new Date().toISOString().slice(0,10));
   $('pWeek').value=$('weekDate').value;
-  loadWeek();
+  $('lPromo').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');
+  if(ME.readonly)document.querySelector('.tabs button[data-tab=dean]').click();else loadWeek();
 }
 $('lf').onsubmit=e=>{e.preventDefault();key=$('key').value.trim();try{sessionStorage.setItem('pt_admin',key);if($('remember').checked)localStorage.setItem('pt_admin',key);}catch(x){}start();};
 $('logout').onclick=()=>{try{sessionStorage.removeItem('pt_admin');localStorage.removeItem('pt_admin');}catch(e){}location.reload();};
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button[data-tab]');if(!b)return;
   document.querySelectorAll('.tabs button[data-tab]').forEach(x=>x.classList.toggle('on',x===b));
   $('editor').hidden=true;
-  ['planning','presences','refs','emails','kpis','import','promos','events','access'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.tab);$('detail').hidden=true;
+  ['dean','planning','presences','refs','emails','kpis','import','promos','events','links','access'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.tab);$('detail').hidden=true;
   if(b.dataset.tab==='promos')loadPromos();if(b.dataset.tab==='events')loadEvents();if(b.dataset.tab==='planning')loadWeek();
   if(b.dataset.tab==='presences'){if($('promoFilter').value)$('pPromo').value=$('promoFilter').value;loadPresences();}
   if(b.dataset.tab==='emails'){if(!$('eWeek').value)$('eWeek').value=$('weekDate').value;loadEmails();}
   if(b.dataset.tab==='kpis'&&!kData)kPreset('sem');
   if(b.dataset.tab==='refs')loadRefs(true);
-  if(b.dataset.tab==='access')loadUsers();};
+  if(b.dataset.tab==='access')loadUsers();
+  if(b.dataset.tab==='dean'&&!dData)dPreset('year');
+  if(b.dataset.tab==='links')loadLinks();};
 
 // ---------- PLANNING ----------
 let week=[],view='cal',pubInfo={},refs={rooms:[],teachers:[],colors:{}};
@@ -412,16 +478,17 @@ function renderWeek(){
     html+=`<tr data-id="${esc(c.id)}"><td style="white-space:nowrap"><input class="cell" data-f="debut" value="${esc(c.debut)}" style="min-width:64px;width:64px"> – <input class="cell" data-f="fin" value="${esc(c.fin)}" style="min-width:64px;width:64px"></td>
       <td style="white-space:nowrap">${esc(c.promotion)}${c.groupe?`<br><span class="pill">${esc(c.groupe)}</span>`:''}</td>
       <td style="min-width:220px">${esc(c.cours)}${c.history?.length?'<br><span class="badge" title="Modifié">MODIFIÉ</span>':''}</td>
-      <td><input class="cell ${!c.salle&&!ext?'miss':''}" data-f="salle" list="dlRooms" value="${esc(c.salle)}"></td>
-      <td><input class="cell ${!c.enseignant&&!ext?'miss':''}" data-f="enseignant" list="dlTeach" value="${esc(c.enseignant)}"></td>
+      <td><select class="cell ${!c.salle&&!ext?'miss':''}" data-f="salle">${roomOpts(c.salle)}</select></td>
+      <td><input class="cell ${!c.enseignant&&!ext?'miss':''}" data-f="enseignant" data-ac="teacher" autocomplete="off" value="${esc(c.enseignant)}"></td>
       <td><input class="cell" data-f="emailEns" value="${esc(c.emailEns||'')}" placeholder="prenom.nom@um6p.ma"></td>
       <td>${c.count}</td>
       <td style="white-space:nowrap"><a class="btn small" style="min-height:34px;font-size:13px;padding:0 12px" href="/screen.html?id=${encodeURIComponent(c.id)}" target="_blank">QR</a> <button class="ghost small" data-d="${esc(c.id)}">Présences</button></td></tr>`;
   }
   $('weekTable').innerHTML=html+'</tbody></table>';
+  if(ME&&ME.readonly)document.querySelectorAll('#weekTable .cell').forEach(x=>x.disabled=true);
 }
 $('weekTable').addEventListener('change',async e=>{
-  const inp=e.target.closest('input.cell');if(!inp)return;const id=inp.closest('tr').dataset.id;
+  const inp=e.target.closest('.cell');if(!inp)return;const id=inp.closest('tr').dataset.id;
   const r=await post('admin/course',{id,[inp.dataset.f]:inp.value});
   if(!r.ok){alertBox(r.error);return;}
   if(inp.dataset.f==='enseignant'){const t=teacherByName(inp.value),em=inp.closest('tr').querySelector('[data-f=emailEns]');if(t?.email&&em&&!em.value){em.value=t.email;const r2=await post('admin/course',{id,emailEns:t.email});if(r2.ok)Object.assign(r.course,r2.course);}}
@@ -429,8 +496,8 @@ $('weekTable').addEventListener('change',async e=>{
 });
 $('weekTable').addEventListener('click',e=>{
   const b=e.target.closest('button[data-d]');if(b)return showDetail(b.dataset.d);
-  const ev=e.target.closest('.ev');if(ev)return openEditor(week.find(c=>c.id===ev.dataset.id));
-  const col=e.target.closest('.col');if(!col)return;
+  const ev=e.target.closest('.ev');if(ev)return ME&&ME.readonly?showDetail(ev.dataset.id):openEditor(week.find(c=>c.id===ev.dataset.id));
+  const col=e.target.closest('.col');if(!col||(ME&&ME.readonly))return;
   const cal=col.closest('.cal'),s=+cal.dataset.s,px=+cal.dataset.px,y=e.clientY-col.getBoundingClientRect().top;
   const m=Math.max(0,Math.round((s+y/px)/15)*15),hh=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
   openEditor(null,{date:col.dataset.date,debut:hh(m),fin:hh(Math.min(m+120,23*60))});
@@ -663,9 +730,10 @@ async function buildPublish(x){
 function draftHTML(m,i){
   const q=new URLSearchParams({to:m.to.join(';'),subject:m.subject,body:m.body});if(m.bcc.length)q.set('bcc',m.bcc.join(';'));
   const href='https://outlook.office.com/mail/deeplink/compose?'+q.toString().replace(/\+/g,'%20');
-  return `<div class="pv">${m.label?`<b style="color:var(--main)">${esc(m.label)}</b>`:''}${m.warn||''}
+  return `<div class="pv"><img src="/logo-fms.png" alt="" style="height:26px;display:block;margin-bottom:10px">${m.label?`<b style="color:var(--main)">${esc(m.label)}</b>`:''}${m.warn||''}
    <p class="muted" style="margin:10px 0 0"><b>À :</b> ${esc(m.to.join('; ')||'—')}<br><b>Cci (${m.bcc.length}) :</b> ${m.bcc.length?esc(m.bcc.slice(0,6).join('; '))+(m.bcc.length>6?' …':''):'—'}<br><b>Objet :</b> ${esc(m.subject)}</p><pre>${esc(m.body)}</pre>
-   <div class="row" style="margin-top:12px"><a class="btn small" href="${esc(href)}" target="_blank">Ouvrir le brouillon dans Outlook</a>${m.bcc.length?`<button class="ghost small" data-cpb="${i}">Copier les destinataires Cci</button>`:''}<button class="ghost small" data-cpm="${i}">Copier le message</button><span class="muted" data-msg="${i}"></span></div></div>`;
+   <div class="row" style="margin-top:12px"><a class="btn small" href="${esc(href)}" target="_blank">Ouvrir le brouillon dans Outlook</a>${m.bcc.length?`<button class="ghost small" data-cpb="${i}">Copier les destinataires Cci</button>`:''}<button class="ghost small" data-cpm="${i}">Copier le message avec le logo</button><span class="muted" data-msg="${i}"></span></div>
+   <p class="muted" style="margin:8px 0 0;font-size:12.5px">Pour avoir le logo FMS dans l’email : copiez le message avec le logo, puis dans le brouillon Outlook sélectionnez le texte (Ctrl+A dans le corps) et collez (Ctrl+V).</p></div>`;
 }
 async function showMail(i){
   const x=window.__eItems[i],ds=x.type==='publish'?await buildPublish(x):[await buildMail(x)];window.__drafts=ds;
@@ -676,7 +744,13 @@ async function showMail(i){
 }
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-cpb],[data-cpm]');if(!b)return;
   const i=+(b.dataset.cpb??b.dataset.cpm),m=window.__drafts[i],t=b.dataset.cpb!=null?m.bcc.join('; '):`${m.subject}\n\n${m.body}`,msg=document.querySelector(`[data-msg="${i}"]`);
-  try{await navigator.clipboard.writeText(t);msg.textContent='Copié.';}catch(err){msg.textContent='Copie impossible : sélectionnez le texte à la main.';}});
+  try{
+    if(b.dataset.cpm!=null&&window.ClipboardItem){
+      const link=x=>esc(x).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1">$1</a>');
+      const html=`<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#17352c"><p style="margin:0 0 16px"><img src="${location.origin}/logo-fms.png" alt="UM6P · Faculty of Medical Sciences" width="320" style="width:320px;height:auto;border:0"></p>${m.body.split(/\n{2,}/).map(par=>`<p style="margin:0 0 12px">${link(par).replace(/\n/g,'<br>')}</p>`).join('')}</div>`;
+      await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([m.body],{type:'text/plain'})})]);
+    } else await navigator.clipboard.writeText(t);
+    msg.textContent='Copié.';}catch(err){msg.textContent='Copie impossible : sélectionnez le texte à la main.';}});
 $('eList').addEventListener('click',async e=>{const p=e.target.closest('button[data-pv]');if(p)return showMail(+p.dataset.pv);
   const k=e.target.closest('button[data-mk]');if(!k)return;const x=window.__eItems[+k.dataset.mk];k.disabled=true;
   if(x.type==='publish'){const r=await post('admin/publish-mailed',{promotion:x.promo,monday:eMonday,undo:x.done});if(r.ok){ePub=r.published;renderEmails();}return;}
@@ -775,12 +849,34 @@ function legendHTML(list){const seen=new Map();list.filter(c=>!EXT.test(c.cours)
   return seen.size?`<div class="legend"><span class="muted">Couleur par matière (cliquez sur une couleur pour la changer) :</span>${[...seen].map(([k,n])=>`<label title="Changer la couleur de ${esc(n)}"><input type="color" data-mat="${esc(k)}" value="${colorOf(n)}"><span class="sw" style="background:${colorOf(n)}"></span>${esc(n)}</label>`).join('')}</div>`:'';}
 async function setColor(key,color){const r=await post('admin/color',{matiere:key,color});if(r.ok){refs.colors=r.colors;renderWeek();}else alertBox(r.error);}
 $('weekTable').addEventListener('change',e=>{const i=e.target.closest('input[data-mat]');if(i)setColor(i.dataset.mat,i.value);});
+// Salles : choix imposé dans la liste
+function roomOpts(cur){const rs=refs.rooms||[];const has=!cur||rs.some(r=>normTxt(r)===normTxt(cur));
+  return `<option value="">— Choisir une salle —</option>`+(has?'':`<option value="${esc(cur)}" selected>${esc(cur)} (hors liste)</option>`)+rs.map(r=>`<option value="${esc(r)}" ${normTxt(r)===normTxt(cur)?'selected':''}>${esc(r)}</option>`).join('');}
+// Enseignants : suggestions dès qu'on tape quelques lettres
+const acBox=document.createElement('div');acBox.className='acbox';acBox.hidden=true;document.body.appendChild(acBox);
+let acInp=null,acList=[],acI=0;
+function acShow(inp){acInp=inp;const q=normTxt(inp.value).split(' ').filter(Boolean);
+  acList=refs.teachers.filter(t=>{const h=normTxt(t.nom+' '+(t.email||''));return q.every(w=>h.includes(w));}).slice(0,8);
+  if(!acList.length||(acList.length===1&&normTxt(acList[0].nom)===normTxt(inp.value))){acBox.hidden=true;return;}
+  acI=0;const r=inp.getBoundingClientRect();Object.assign(acBox.style,{left:r.left+'px',top:(r.bottom+4)+'px',width:Math.max(r.width,300)+'px'});
+  acBox.innerHTML=acList.map((t,i)=>`<div data-ai="${i}" class="${i?'':'on'}">${esc(t.nom)}<small>${esc(t.email||'')}</small></div>`).join('');acBox.hidden=false;}
+function acPick(i){const t=acList[i];if(!t||!acInp)return;acInp.value=t.nom;acBox.hidden=true;
+  if(acInp.id==='edEns')$('edEmail').value=t.email||'';
+  acInp.dispatchEvent(new Event('change',{bubbles:true}));}
+document.addEventListener('input',e=>{if(e.target.matches('[data-ac=teacher]'))acShow(e.target);});
+document.addEventListener('focusin',e=>{if(e.target.matches('[data-ac=teacher]')&&e.target.value.length>1)acShow(e.target);});
+document.addEventListener('focusout',e=>{if(e.target.matches('[data-ac=teacher]'))setTimeout(()=>{acBox.hidden=true;},150);});
+document.addEventListener('keydown',e=>{if(acBox.hidden||e.target!==acInp)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();acI=(acI+(e.key==='ArrowDown'?1:-1)+acList.length)%acList.length;acBox.querySelectorAll('div').forEach((d,i)=>d.classList.toggle('on',i===acI));}
+  else if(e.key==='Enter'){e.preventDefault();acPick(acI);}else if(e.key==='Escape')acBox.hidden=true;});
+acBox.addEventListener('mousedown',e=>{const d=e.target.closest('[data-ai]');if(d){e.preventDefault();acPick(+d.dataset.ai);}});
+addEventListener('scroll',()=>{acBox.hidden=true;},true);
 async function loadRefs(fillForm){
-  const r=await get('admin/refs');if(r.ok){refs={rooms:r.rooms||[],teachers:r.teachers||[],colors:r.colors||{}};if(week.length)renderWeek();}
+  const r=await get('admin/refs');if(r.ok){refs={rooms:r.rooms||[],teachers:r.teachers||[],colors:r.colors||{},defaultRooms:r.defaultRooms};if(week.length)renderWeek();}
   $('dlRooms').innerHTML=refs.rooms.map(x=>`<option value="${esc(x)}">`).join('');
   $('dlTeach').innerHTML=refs.teachers.map(t=>`<option value="${esc(t.nom)}">${esc(t.email||'')}</option>`).join('');
   if(fillForm){$('rRooms').value=refs.rooms.join('\n');$('rTeach').value=refs.teachers.map(t=>t.email?`${t.nom} ; ${t.email}`:t.nom).join('\n');
-    $('rMsg').textContent=`${refs.rooms.length} salles · ${refs.teachers.length} enseignants enregistrés.`;}
+    $('rMsg').textContent=refs.defaultRooms?`Liste des salles proposée à partir des plannings : vérifiez-la puis cliquez sur « Enregistrer les listes ». ${refs.teachers.length} enseignants enregistrés.`:`${refs.rooms.length} salles · ${refs.teachers.length} enseignants enregistrés.`;}
 }
 $('rSave').onclick=async()=>{
   const rooms=$('rRooms').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
@@ -823,7 +919,7 @@ function openEditor(c,preset={}){
     :'<span class="badge">PUBLIÉ</span> Toute modification fera apparaître un email à préparer pour les étudiants et l’enseignant.';
   $('edPromo').value=v.promotion;$('edPromo').disabled=!!c;
   $('edCours').value=v.cours||'';$('edDate').value=v.date;$('edGroupe').value=v.groupe||'';$('edDebut').value=v.debut;$('edFin').value=v.fin;
-  $('edSalle').value=v.salle||'';$('edEns').value=v.enseignant||'';$('edEmail').value=v.emailEns||'';$('edColor').value=colorOf(v.cours||'');$('edColor').dataset.touched='';
+  $('edSalle').innerHTML=roomOpts(v.salle||'');$('edEns').value=v.enseignant||'';$('edEmail').value=v.emailEns||'';$('edColor').value=colorOf(v.cours||'');$('edColor').dataset.touched='';
   $('edDel').hidden=!c;$('edDel').textContent=!c?'':c.status==='draft'?'Supprimer le brouillon':c.cancelled?'Rétablir la séance':'Annuler la séance';
   $('edDel').className=c&&c.cancelled?'ghost':'danger';
   $('edAtt').hidden=!c||c.status==='draft';
@@ -861,36 +957,126 @@ $('edAtt').onclick=()=>{$('editor').hidden=true;showDetail(edCur.id);};
 
 // ---------- ACCÈS (administrateur principal) ----------
 let users=[],uEdit=null;
-const ROLE={responsable:'Responsable de promotion(s)',admin:'Administrateur'};
+const ROLE={responsable:'Responsable de promotion(s)',scolarite:'Gestionnaire de scolarité',doyen:'Doyen',admin:'Administrateur'};
+const FILS=['Médecine','Pharmacie','Soins infirmiers','Kinésithérapie'];
+function renderUFils(sel=[]){$('uFils').innerHTML=FILS.map(f=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:0 14px 0 0;font-weight:500"><input type="checkbox" value="${f}" ${sel.includes(f)?'checked':''} style="width:auto">${f}</label>`).join('');}
+function roleBoxes(){const r=$('uRole').value;$('uPromoBox').hidden=r!=='responsable';$('uFilBox').hidden=r!=='scolarite';}
+const scopeTxt=u=>u.role==='admin'?'Toutes':u.role==='doyen'?'Toutes (lecture seule)':u.role==='scolarite'?'Filière '+(u.filieres||[]).join(', '):(u.promos||[]).join(', ');
 function renderUPromos(sel=[]){$('uPromos').innerHTML=GROUPS.map(([g,ps])=>`<div class="chips"><span class="lbl">${g}</span>${ps.map(p=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:0 10px 0 0;font-weight:500"><input type="checkbox" value="${p}" ${sel.includes(p)?'checked':''} style="width:auto">${p.replace(g+' ','Année ')}</label>`).join('')}</div>`).join('');}
-async function loadUsers(){const r=await get('admin/users');if(!r.ok){$('uList').innerHTML=`<tr><td class="err">${esc(r.error)}</td></tr>`;return;}users=r.users;renderUsers();if(!uEdit)renderUPromos();}
+async function loadUsers(){const r=await get('admin/users');if(!r.ok){$('uList').innerHTML=`<tr><td class="err">${esc(r.error)}</td></tr>`;return;}users=r.users;renderUsers();if(!uEdit){renderUPromos();renderUFils();roleBoxes();}}
 function renderUsers(){
-  $('uList').innerHTML=`<thead><tr><th>Nom</th><th>Email</th><th>Rôle</th><th>Promotions</th><th>Statut</th><th></th></tr></thead><tbody>${users.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${ROLE[u.role]}</td><td>${u.role==='admin'?'Toutes':esc(u.promos.join(', '))}</td><td><span class="badge ${u.disabled?'off':''}">${u.disabled?'DÉSACTIVÉ':'ACTIF'}</span></td>
+  $('uList').innerHTML=`<thead><tr><th>Nom</th><th>Email</th><th>Rôle</th><th>Promotions</th><th>Statut</th><th></th></tr></thead><tbody>${users.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${ROLE[u.role]||esc(u.role)}</td><td>${esc(scopeTxt(u))}</td><td><span class="badge ${u.disabled?'off':''}">${u.disabled?'DÉSACTIVÉ':'ACTIF'}</span></td>
     <td class="row" style="justify-content:flex-end"><button class="ghost small" data-ue="${u.id}">Modifier</button><button class="ghost small" data-uc="${u.id}">Nouveau code</button><button class="ghost small" data-ud="${u.id}">${u.disabled?'Réactiver':'Désactiver'}</button><button class="danger small" data-ux="${u.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucun accès créé pour l’instant : vous êtes le seul à pouvoir vous connecter.</td></tr>'}</tbody>`;}
 function showCode(u,code){
   const link=`${location.origin}/admin.html`;
   const m={label:'',to:u.email?[u.email]:[],bcc:[],warn:'',subject:'Votre accès à la plateforme Planning et pointage FMS',
-    body:`Bonjour ${u.name},\n\nVous avez désormais accès à la plateforme Planning et pointage de la FMS${u.role==='admin'?' pour toutes les promotions':` pour : ${u.promos.join(', ')}`}.\n\nAdresse : ${link}\nVotre code d’accès personnel : ${code}\n\nCe code est personnel : merci de ne pas le partager.\n\n${$('sSign')?.value||SIGN0}`};
+    body:`Bonjour ${u.name},\n\nVous avez désormais accès à la plateforme Planning et pointage de la FMS${u.role==='admin'?' pour toutes les promotions':u.role==='doyen'?' (tableau de bord de la faculté, en consultation)':u.role==='scolarite'?` pour la filière ${u.filieres.join(', ')}`:` pour : ${u.promos.join(', ')}`}.\n\nAdresse : ${link}\nVotre code d’accès personnel : ${code}\n\nCe code est personnel : merci de ne pas le partager.\n\n${$('sSign')?.value||SIGN0}`};
   window.__drafts=[m];
   $('uCode').innerHTML=`<div class="pv" style="background:#e6f4ea"><b style="color:var(--main)">Code d’accès de ${esc(u.name)} : <span style="font-size:20px;letter-spacing:1px">${esc(code)}</span></b><p class="muted" style="margin:6px 0 0">Notez-le ou transmettez-le maintenant : il ne sera plus affiché. En cas de perte, cliquez sur « Nouveau code ».</p></div>`+draftHTML(m,0);
 }
-$('uRole').onchange=()=>{$('uPromoBox').hidden=$('uRole').value==='admin';};
+$('uRole').onchange=roleBoxes;
 $('uSave').onclick=async()=>{
-  const body={name:$('uName').value.trim(),email:$('uEmail').value.trim(),role:$('uRole').value,promos:[...document.querySelectorAll('#uPromos input:checked')].map(x=>x.value)};
+  const body={name:$('uName').value.trim(),email:$('uEmail').value.trim(),role:$('uRole').value,promos:[...document.querySelectorAll('#uPromos input:checked')].map(x=>x.value),filieres:[...document.querySelectorAll('#uFils input:checked')].map(x=>x.value)};
   const r=uEdit?await post('admin/users-update',{id:uEdit,...body}):await post('admin/users',body);
   if(!r.ok){$('uMsg').textContent=r.error;return;}
   users=r.users;renderUsers();$('uMsg').textContent=uEdit?'Accès modifié.':'Accès créé.';
   if(r.code)showCode(users[users.length-1],r.code);
-  uEdit=null;$('uTitle').textContent='Ajouter une personne';$('uSave').textContent='Créer l’accès';$('uCancel').hidden=true;$('uName').value='';$('uEmail').value='';renderUPromos();
+  uEdit=null;$('uTitle').textContent='Ajouter une personne';$('uSave').textContent='Créer l’accès';$('uCancel').hidden=true;$('uName').value='';$('uEmail').value='';renderUPromos();renderUFils();
 };
-$('uCancel').onclick=()=>{uEdit=null;$('uTitle').textContent='Ajouter une personne';$('uSave').textContent='Créer l’accès';$('uCancel').hidden=true;$('uName').value='';$('uEmail').value='';renderUPromos();};
+$('uCancel').onclick=()=>{uEdit=null;$('uTitle').textContent='Ajouter une personne';$('uSave').textContent='Créer l’accès';$('uCancel').hidden=true;$('uName').value='';$('uEmail').value='';renderUPromos();renderUFils();};
 $('uList').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const id=b.dataset.ue||b.dataset.uc||b.dataset.ud||b.dataset.ux,u=users.find(x=>x.id===id);if(!u)return;
-  if(b.dataset.ue){uEdit=id;$('uTitle').textContent=`Modifier l’accès de ${u.name}`;$('uSave').textContent='Enregistrer';$('uCancel').hidden=false;$('uName').value=u.name;$('uEmail').value=u.email;$('uRole').value=u.role;$('uPromoBox').hidden=u.role==='admin';renderUPromos(u.promos);$('uTitle').scrollIntoView({behavior:'smooth'});return;}
+  if(b.dataset.ue){uEdit=id;$('uTitle').textContent=`Modifier l’accès de ${u.name}`;$('uSave').textContent='Enregistrer';$('uCancel').hidden=false;$('uName').value=u.name;$('uEmail').value=u.email;$('uRole').value=u.role;roleBoxes();renderUPromos(u.promos);renderUFils(u.filieres||[]);$('uTitle').scrollIntoView({behavior:'smooth'});return;}
   if(b.dataset.uc){if(!confirm(`Créer un nouveau code pour ${u.name} ? L’ancien code ne fonctionnera plus.`))return;const r=await post('admin/users-update',{id,resetCode:true});if(r.ok){users=r.users;renderUsers();showCode(u,r.code);}return;}
   if(b.dataset.ud){const r=await post('admin/users-update',{id,disabled:!u.disabled});if(r.ok){users=r.users;renderUsers();}return;}
   if(b.dataset.ux){if(!confirm(`Supprimer l’accès de ${u.name} ?`))return;const r=await post('admin/users-delete',{id});if(r.ok){users=r.users;renderUsers();}}
 });
+
+// ---------- TABLEAU DE BORD DU DOYEN ----------
+let dData=null;
+const FIL_OF=p=>FILS.find(f=>p.startsWith(f))||'Autre';
+function dPreset(k){
+  const t=new Date().toISOString().slice(0,10),y=+t.slice(0,4),mo=+t.slice(5,7);let a;
+  if(k==='week')a=mondayOf(t);else if(k==='month')a=t.slice(0,8)+'01';
+  else if(k==='sem')a=mo>=9?`${y}-09-01`:mo>=2?`${y}-02-01`:`${y-1}-09-01`;else a=mo>=9?`${y}-09-01`:`${y-1}-09-01`;
+  document.querySelectorAll('#dPresets [data-dk]').forEach(x=>x.classList.toggle('on',x.dataset.dk===k));loadDean(a,t);}
+$('dPresets').addEventListener('click',e=>{const b=e.target.closest('[data-dk]');if(b)dPreset(b.dataset.dk);});
+async function loadDean(from,to){
+  $('dTiles').innerHTML='<p class="muted">Chargement…</p>';
+  const r=await get(`admin/kpis?from=${from}&to=${to}`);if(!r.ok){$('dTiles').innerHTML=`<p class="err">${esc(r.error)}</p>`;return;}
+  dData=r;renderDean();}
+const teachKey=n=>{const t=teacherByName(n);return t?t.nom:n.trim();};
+function deanStats(){
+  const {sessions,teaching,students,cancelled,promos}=dData;
+  const E=sessions.reduce((a,x)=>a+x.expected,0),P=sessions.reduce((a,x)=>a+x.present,0);
+  const minutes=teaching.reduce((a,x)=>a+x.minutes,0);
+  const teachers={};teaching.forEach(x=>x.enseignant.split(/\s*\/\s*/).filter(Boolean).forEach(n=>{const k=teachKey(n),o=teachers[k]=teachers[k]||{nom:k,m:0,n:0,promos:new Set()};o.m+=x.minutes;o.n++;o.promos.add(x.promotion);}));
+  const risk=students.filter(x=>x.seances>=4&&x.absences/x.seances>0.2);
+  const byP={};const P0=p=>byP[p]=byP[p]||{p,f:FIL_OF(p),n:0,e:0,pr:0,m:0,cx:0,risk:0,count:(promos.find(x=>x.name===p)||{}).count||0};
+  promos.forEach(x=>P0(x.name));sessions.forEach(x=>{const o=P0(x.promotion);o.n++;o.e+=x.expected;o.pr+=x.present;});
+  teaching.forEach(x=>{P0(x.promotion).m+=x.minutes;});(cancelled||[]).forEach(x=>{P0(x.promotion).cx++;});risk.forEach(x=>{P0(x.promotion).risk++;});
+  const byF={};Object.values(byP).forEach(o=>{const f=byF[o.f]=byF[o.f]||{f:o.f,n:0,e:0,pr:0,m:0,cx:0,risk:0,count:0,promos:0};['n','e','pr','m','cx','risk','count'].forEach(k=>f[k]+=o[k]);f.promos++;});
+  const byW={};sessions.forEach(x=>{const w=mondayOf(x.date),o=byW[w]=byW[w]||{w,e:0,p:0,byF:{}};o.e+=x.expected;o.p+=x.present;const f=o.byF[FIL_OF(x.promotion)]=o.byF[FIL_OF(x.promotion)]||{e:0,p:0};f.e+=x.expected;f.p+=x.present;});
+  const byM={};sessions.forEach(x=>{const k=matKey(x.cours),o=byM[k]=byM[k]||{name:String(x.cours).split(/\s+[–-]\s+/)[0],n:0,e:0,p:0,promos:new Set()};o.n++;o.e+=x.expected;o.p+=x.present;o.promos.add(x.promotion);});
+  return {E,P,minutes,teachers:Object.values(teachers).sort((a,b)=>b.m-a.m),risk,byP:Object.values(byP),byF:FILS.map(f=>byF[f]).filter(Boolean),byW:Object.values(byW).sort((a,b)=>a.w.localeCompare(b.w)),byM:Object.values(byM).filter(x=>x.e).sort((a,b)=>a.p/a.e-b.p/b.e)};}
+function trendSVG(weeks){
+  if(weeks.length<2)return '<p class="muted">Il faut au moins deux semaines de cours pour tracer l’évolution.</p>';
+  const W=900,H=230,L=44,R=16,T=14,B=34,x=i=>L+i*(W-L-R)/(weeks.length-1),y=v=>T+(1-v/100)*(H-T-B);
+  const FC={'Médecine':'#00543f','Pharmacie':'#1565c0','Soins infirmiers':'#ad1457','Kinésithérapie':'#ef6c00'};
+  let g='';[0,25,50,75,100].forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e3eae5"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#5d7a71">${v} %</text>`;});
+  const step=Math.ceil(weeks.length/10);weeks.forEach((w,i)=>{if(i%step===0)g+=`<text x="${x(i)}" y="${H-12}" text-anchor="middle" font-size="11" fill="#5d7a71">${fmtD(w.w).slice(0,5)}</text>`;});
+  const line=(vals,col,wd,dash)=>{const pts=vals.map((v,i)=>v==null?null:[x(i),y(v)]);let d='',on=false;pts.forEach(p=>{if(!p){on=false;return;}d+=(on?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);on=true;});return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${wd}" ${dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round"/>`;};
+  const fils=FILS.filter(f=>weeks.some(w=>w.byF[f]));
+  fils.forEach(f=>{g+=line(weeks.map(w=>w.byF[f]?.e?w.byF[f].p/w.byF[f].e*100:null),FC[f],1.6,true);});
+  const glob=weeks.map(w=>w.e?w.p/w.e*100:null);g+=line(glob,'#17352c',3);
+  glob.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="#17352c"><title>Semaine du ${fmtD(weeks[i].w)} : ${Math.round(v)} %</title></circle>`;});
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:280px" role="img" aria-label="Taux de présence par semaine">${g}</svg><div class="legend" style="border:0;margin-top:4px;padding-top:0"><span><span class="sw" style="background:#17352c"></span>Toute la faculté</span>${fils.map(f=>`<span><span class="sw" style="background:${FC[f]}"></span>${f} (pointillés)</span>`).join('')}</div>`;}
+function renderDean(){
+  const S=deanStats(),d=dData;
+  $('dPeriod').textContent=`Du ${fmtD(d.from)} au ${fmtD(d.to)}`;
+  const nStud=d.promos.reduce((a,x)=>a+x.count,0);
+  $('dTiles').innerHTML=[[pct(S.P,S.E)+' %','taux de présence global'],[d.held??d.teaching.length,'séances tenues'],[hrs(S.minutes),'heures enseignées'],[S.teachers.length,'enseignants actifs'],[nStud,'étudiants inscrits (listes enregistrées)'],[S.risk.length,'étudiants à suivre',S.risk.length?'warn':''],[(d.cancelled||[]).length,'séances annulées',(d.cancelled||[]).length?'warn':'']]
+    .map(([v,l,c])=>`<div class="tile ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('dFil').innerHTML=S.byF.map(f=>`<div class="fcard"><h3>${f.f}</h3><div class="big">${f.e?pct(f.pr,f.e)+' %':'—'}</div><div class="muted" style="margin-bottom:8px">de présence</div>${barH(f.e?pct(f.pr,f.e):0)}<p class="muted" style="margin:10px 0 0">${f.promos} promotion${f.promos>1?'s':''} · ${f.count} étudiants<br>${hrs(f.m)} enseignées · ${f.cx} annulation${f.cx>1?'s':''}<br>${f.risk} étudiant${f.risk>1?'s':''} à suivre</p></div>`).join('');
+  $('dTrend').innerHTML=trendSVG(S.byW);
+  $('dPromo').innerHTML=`<thead><tr><th>Promotion</th><th>Filière</th><th>Étudiants</th><th>Séances suivies</th><th>Taux de présence</th><th></th><th>Heures</th><th>Annulées</th><th>À suivre</th></tr></thead><tbody>${S.byP.sort((a,b)=>FILS.indexOf(a.f)-FILS.indexOf(b.f)||a.p.localeCompare(b.p)).map(o=>`<tr><td><b>${esc(o.p)}</b></td><td>${o.f}</td><td>${o.count||'<span class="pill">liste manquante</span>'}</td><td>${o.n}</td><td><b>${o.e?pct(o.pr,o.e)+' %':'—'}</b></td><td style="width:18%">${o.e?barH(pct(o.pr,o.e)):''}</td><td>${hrs(o.m)}</td><td>${o.cx||''}</td><td>${o.risk||''}</td></tr>`).join('')}</tbody>`;
+  $('dMat').innerHTML=`<thead><tr><th>Matière</th><th>Promotions</th><th>Séances</th><th>Taux</th></tr></thead><tbody>${S.byM.slice(0,8).map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc([...x.promos].join(', '))}</td><td>${x.n}</td><td><b>${pct(x.p,x.e)} %</b></td></tr>`).join('')||'<tr><td colspan="4" class="muted">—</td></tr>'}</tbody>`;
+  $('dTeach').innerHTML=`<thead><tr><th>Enseignant</th><th>Promotions</th><th>Séances</th><th>Heures</th></tr></thead><tbody>${S.teachers.slice(0,10).map(x=>`<tr><td><b>${esc(x.nom)}</b></td><td>${esc([...x.promos].join(', '))}</td><td>${x.n}</td><td><b>${hrs(x.m)}</b></td></tr>`).join('')||'<tr><td colspan="4" class="muted">—</td></tr>'}</tbody>`;
+}
+$('dExport').onclick=()=>{if(!dData)return;const S=deanStats(),wb=XLSX.utils.book_new();
+  const add=(n,h,rows)=>{const ws=XLSX.utils.aoa_to_sheet([h,...rows]);ws['!cols']=h.map(x=>({wch:Math.max(12,x.length+4)}));XLSX.utils.book_append_sheet(wb,ws,n);};
+  add('Filières',['Filière','Promotions','Étudiants','Séances suivies','Taux de présence (%)','Heures enseignées','Annulations','Étudiants à suivre'],S.byF.map(f=>[f.f,f.promos,f.count,f.n,f.e?pct(f.pr,f.e):'',+(f.m/60).toFixed(2),f.cx,f.risk]));
+  add('Promotions',['Promotion','Filière','Étudiants','Séances suivies','Taux de présence (%)','Heures enseignées','Annulations','Étudiants à suivre'],S.byP.map(o=>[o.p,o.f,o.count,o.n,o.e?pct(o.pr,o.e):'',+(o.m/60).toFixed(2),o.cx,o.risk]));
+  add('Semaines',['Semaine du','Présences','Attendus','Taux (%)'],S.byW.map(w=>[w.w,w.p,w.e,pct(w.p,w.e)]));
+  add('Enseignants',['Enseignant','Promotions','Séances','Heures'],S.teachers.map(x=>[x.nom,[...x.promos].join(', '),x.n,+(x.m/60).toFixed(2)]));
+  add('Étudiants à suivre',['Nom','Prénom','Email','Promotion','Séances','Absences','Taux d’absence (%)'],S.risk.map(x=>[x.nom,x.prenom,x.email,x.promotion,x.seances,x.absences,pct(x.absences,x.seances)]));
+  XLSX.writeFile(wb,`Tableau de bord FMS ${dData.from} au ${dData.to}.xlsx`);};
+
+// ---------- ESPACES PERSONNELS ----------
+let lLinks=[];
+const tLink=x=>`${location.origin}/enseignant.html?e=${encodeURIComponent(x.email)}&t=${x.t}`;
+async function loadLinks(){await loadSettings();const r=await get('admin/links?type=teacher');if(!r.ok){$('lTeach').innerHTML=`<tr><td class="err">${esc(r.error)}</td></tr>`;return;}lLinks=r.links;renderLinks();}
+function renderLinks(){const q=normTxt($('lSearch').value);const L=lLinks.filter(x=>!q||normTxt(x.nom+' '+x.email).includes(q));
+  $('lTeach').innerHTML=`<thead><tr><th>Enseignant</th><th>Email</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.nom)}</b></td><td>${esc(x.email)}</td><td class="row" style="justify-content:flex-end"><button class="ghost small" data-lc="${esc(x.email)}">Copier le lien</button><a class="btn ghost small" href="${esc(tLink(x))}" target="_blank">Ouvrir</a><button class="small" data-lm="${esc(x.email)}">Préparer l’email</button></td></tr>`).join('')||'<tr><td colspan="3" class="muted">Aucun enseignant avec email : ajoutez la liste dans « Salles et enseignants ».</td></tr>'}</tbody>`;}
+$('lSearch').oninput=renderLinks;
+$('lTeach').addEventListener('click',async e=>{const c=e.target.closest('[data-lc]'),m=e.target.closest('[data-lm]');const x=lLinks.find(y=>y.email===(c||m)?.dataset[c?'lc':'lm']);if(!x)return;
+  if(c){try{await navigator.clipboard.writeText(tLink(x));c.textContent='Lien copié ✓';}catch(er){prompt('Copiez le lien :',tLink(x));}return;}
+  const d={label:'',to:[x.email],bcc:[],warn:'',subject:'Votre espace enseignant : planning et heures enseignées (FMS)',
+    body:`Bonjour ${x.nom},
+
+Voici votre lien personnel vers votre espace enseignant de la FMS :
+${tLink(x)}
+
+Vous y trouverez votre planning de la semaine pour chacune de vos promotions (cours, salle, horaire) et le récapitulatif de vos heures enseignées depuis la rentrée. Le planning se met à jour dès que la scolarité le modifie.
+
+Ce lien vous est personnel : merci de ne pas le partager.
+
+${settings.signature||SIGN0}`};
+  window.__drafts=[d];$('lDraft').innerHTML=draftHTML(d,0);$('lDraft').scrollIntoView({behavior:'smooth',block:'center'});});
+$('lExportT').onclick=()=>xlsx('Liens espaces enseignants FMS',['Enseignant','Email','Lien'],lLinks.map(x=>[x.nom,x.email,tLink(x)]));
+$('lExportS').onclick=async()=>{const p=$('lPromo').value,r=await get('admin/links?type=student&promo='+encodeURIComponent(p));if(!r.ok){$('lMsg').textContent=r.error;return;}
+  if(!r.links.length){$('lMsg').textContent='Aucun étudiant enregistré pour cette promotion (onglet « Promotions et étudiants »).';return;}
+  xlsx(`Liens espaces étudiants ${p}`,['Nom','Prénom','Email','Promotion','Lien'],r.links.map(x=>[x.nom,x.prenom,x.email,p,`${location.origin}/etudiant.html?e=${encodeURIComponent(x.email)}&t=${x.t}`]));$('lMsg').textContent=`${r.links.length} liens exportés.`;};
 
 start();
 }

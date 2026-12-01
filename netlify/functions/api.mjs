@@ -78,15 +78,54 @@ const newId = (date) => `${mondayOf(date)}.${randomBytes(6).toString("base64url"
 const FIELDS = ["cours", "groupe", "date", "debut", "fin", "salle", "enseignant", "emailEns"];
 // Comptes : l'ADMIN_KEY est l'administrateur principal ; les autres comptes ont un code personnel (seule son empreinte est stockée)
 const codeHash = (code) => createHash("sha256").update(`${SECRET}:code:${code}`).digest("hex");
+// Filières et promotions
+const FILIERES = {
+  "Médecine": [1, 2, 3, 4, 5].map((i) => "Médecine " + i),
+  "Pharmacie": [1, 2, 3, 4, 5].map((i) => "Pharmacie " + i),
+  "Soins infirmiers": [1, 2, 3].map((i) => "Soins infirmiers " + i),
+  "Kinésithérapie": ["Kinésithérapie 1"],
+};
+const ROLES = ["admin", "scolarite", "responsable", "doyen"];
+// Salles proposées tant que la liste n'a pas été enregistrée (reprises des plannings)
+const DEFAULT_ROOMS = ["Amphi T3-1-02", "Amphi T3-1-03", "Amphi T3-1-05", "Amphi T3-1-06", "T3-1-03", "T3-1-05", "T3-1-06", "Amphi TC-1-03", "TC-F-02", "TC-F-03", "TC-F-16", "TC-H-13", "Amphi ASNI", "Salle ASNI", "Amphi A EMINES", "Modulaire Salle B01", "Modulaire Salle B02", "Modulaire Salle C14", "Test Room 1 LC", "Test Room 2 LC", "Language lab", "Lab work", "Salle de simulation", "Salle de 60 places"];
+// Liens personnels (étudiant, enseignant) : jeton signé, impossible à deviner
+const linkToken = (kind, email) => createHmac("sha256", SECRET).update(`link:${kind}:${String(email).toLowerCase()}`).digest("base64url").slice(0, 24);
+const TITLES = /^(pr|prof|professeur|professor|dr|docteur|mr|mme|mlle|m)$/;
+const nameTokens = (n) => norm(n).replace(/[.,]/g, " ").split(/[\s-]+/).filter((w) => w && !TITLES.test(w));
+// Un nom du planning (« Pr MASKOUF », « Dr El Bairi ») désigne-t-il cet enseignant ?
+function nameMatches(planName, teacher, all) {
+  for (const n of String(planName || "").split(/\s*(?:\/|;|&|\bet\b)\s*/i).filter(Boolean)) {
+    if (norm(n) === norm(teacher.nom)) return true;
+    const tk = nameTokens(n);
+    if (!tk.length) continue;
+    const fits = (t) => { const tt = nameTokens(t.nom); return tk.every((w) => tt.includes(w)) || tt.join("").includes(tk.join("")); };
+    const hits = all.filter(fits);
+    if (hits.length === 1 && hits[0].email === teacher.email) return true;
+    if (!hits.length && fits(teacher)) return true;
+  }
+  return false;
+}
+const yearStart = () => { const d = new Date(); const y = d.getUTCMonth() >= 8 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; return `${y}-09-01`; };
+const startedAt = (c) => new Date(`${c.date}T${c.debut}:00${process.env.TZ_OFFSET || "+00:00"}`).getTime();
+const EXT_RE = /externship|internship|stage/i;
+async function* weeksBetween(from, to) {
+  for (let m = mondayOf(from), n = 0; m <= to && n < 53; n++) {
+    yield await getWeek(m);
+    const d = new Date(m + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 7); m = d.toISOString().slice(0, 10);
+  }
+}
 async function getUsers() { return ((await store().get("settings/users", { type: "json" })) || {}).users || []; }
 async function whoAmI(key) {
   if (isAdmin(key)) return { id: "main", name: "Administrateur principal", role: "super", all: true, promos: [] };
   if (!key || key.length < 8) return null;
   const h = codeHash(key);
   const u = (await getUsers()).find((x) => !x.disabled && x.codeHash && sameText(x.codeHash, h));
-  return u ? { id: u.id, name: u.name, role: u.role, all: u.role === "admin", promos: u.promos || [] } : null;
+  if (!u) return null;
+  const filieres = (u.filieres || []).filter((f) => FILIERES[f]);
+  const promos = u.role === "scolarite" ? [...new Set(filieres.flatMap((f) => FILIERES[f]))] : u.promos || [];
+  return { id: u.id, name: u.name, role: u.role, all: u.role === "admin" || u.role === "doyen", readonly: u.role === "doyen", promos, filieres };
 }
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email || "", role: u.role, promos: u.promos || [], disabled: !!u.disabled, createdAt: u.createdAt, lastCodeAt: u.lastCodeAt });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email || "", role: u.role, promos: u.promos || [], filieres: u.filieres || [], disabled: !!u.disabled, createdAt: u.createdAt, lastCodeAt: u.lastCodeAt });
 const ID_ROUTES = new Set(["admin/open", "admin/delete", "admin/remove-checkin", "admin/token", "admin/mark", "admin/course", "admin/course-delete", "admin/mailmark"]);
 const PROMO_ROUTES = new Set(["admin/report", "admin/publish", "admin/publish-mailed", "admin/copy-week", "admin/course-create", "admin/promos"]);
 async function rosterMap() {
@@ -175,7 +214,7 @@ export default async (req) => {
       const byEmail = await s.setJSON(`checkins/${id}/${email}`, record, { onlyIfNew: true });
       if (!byEmail.modified) {
         const prev = await s.get(`checkins/${id}/${email}`, { type: "json" });
-        return json({ ok: true, already: true, at: prev?.at, name: prev?.name || name, distance_m: prev?.distance_m, onCampus: prev?.distance_m != null });
+        return json({ ok: true, already: true, at: prev?.at, name: prev?.name || name, distance_m: prev?.distance_m, onCampus: prev?.distance_m != null, portal: { e: email, t: linkToken("etu", email) } });
       }
       const byDevice = await s.setJSON(`devices/${id}/${device}`, { email }, { onlyIfNew: true });
       if (!byDevice.modified) {
@@ -185,7 +224,7 @@ export default async (req) => {
           return fail("Ce téléphone a déjà servi à pointer une autre personne pour cette séance.", 409);
         }
       }
-      return json({ ok: true, at: record.at, name, distance_m: record.distance_m, onCampus: true });
+      return json({ ok: true, at: record.at, name, distance_m: record.distance_m, onCampus: true, portal: { e: email, t: linkToken("etu", email) } });
     }
 
     // ---------- Planning publié (consultation libre, sans données d'étudiants) ----------
@@ -199,11 +238,73 @@ export default async (req) => {
       return json({ ok: true, monday, promo, courses, colors, at: new Date().toISOString() });
     }
 
+    // ---------- Espace étudiant (lien personnel) ----------
+    if (route === "me/student" && req.method === "GET") {
+      const email = clean(url.searchParams.get("e"), 120).toLowerCase();
+      if (!email || !sameText(url.searchParams.get("t") || "", linkToken("etu", email))) return fail("Lien personnel invalide. Utilisez le lien reçu après votre dernier pointage.", 401);
+      let promo = null, student = null;
+      for (const p of await listJSON("promos/")) { const st = p.students.find((x) => x.email === email); if (st) { promo = p.name; student = st; break; } }
+      const { blobs } = await s.list({ prefix: "checkins/" });
+      const mine = new Set(blobs.filter((b) => b.key.endsWith("/" + email)).map((b) => b.key.split("/")[1]));
+      const monday = mondayOf(clean(url.searchParams.get("monday"), 10) || new Date().toISOString().slice(0, 10));
+      const pub = (c) => ({ date: c.date, debut: c.debut, fin: c.fin, cours: c.cours, groupe: c.groupe, salle: c.salle, enseignant: c.enseignant, cancelled: !!c.cancelled });
+      const week = promo ? (await getWeek(monday)).courses.filter((c) => c.promotion === promo && c.status !== "draft").map(pub) : [];
+      const history = [], now = Date.now(), today = new Date().toISOString().slice(0, 10);
+      if (promo) for await (const wk of weeksBetween(yearStart(), today)) for (const c of wk.courses) {
+        if (c.promotion !== promo || c.status === "draft" || c.cancelled || EXT_RE.test(c.cours) || startedAt(c) > now) continue;
+        history.push({ ...pub(c), present: mine.has(c.id) });
+      }
+      history.sort((a, b) => (b.date + b.debut).localeCompare(a.date + a.debut));
+      const colors = ((await s.get("settings/refs", { type: "json" })) || {}).colors || {};
+      return json({ ok: true, email, name: student ? `${student.prenom || ""} ${student.nom || ""}`.trim() : "", promo, monday, week, history, colors });
+    }
+    // ---------- Espace enseignant (lien personnel) ----------
+    if (route === "me/teacher" && req.method === "GET") {
+      const email = clean(url.searchParams.get("e"), 200).toLowerCase();
+      if (!email || !sameText(url.searchParams.get("t") || "", linkToken("ens", email))) return fail("Lien personnel invalide. Demandez votre lien à la scolarité.", 401);
+      const refs = (await s.get("settings/refs", { type: "json" })) || {};
+      const all = refs.teachers || [];
+      const teacher = all.find((t) => t.email === email) || { nom: email.split("@")[0].replace(/[._-]+/g, " "), email };
+      const cache = new Map();
+      const isMine = (c) => {
+        if (c.emailEns && c.emailEns.toLowerCase() === email) return true;
+        if (!c.enseignant) return false;
+        if (!cache.has(c.enseignant)) cache.set(c.enseignant, nameMatches(c.enseignant, teacher, all));
+        return cache.get(c.enseignant);
+      };
+      const pub = (c) => ({ date: c.date, debut: c.debut, fin: c.fin, promotion: c.promotion, cours: c.cours, groupe: c.groupe, salle: c.salle, enseignant: c.enseignant, cancelled: !!c.cancelled });
+      const monday = mondayOf(clean(url.searchParams.get("monday"), 10) || new Date().toISOString().slice(0, 10));
+      const week = (await getWeek(monday)).courses.filter((c) => c.status !== "draft" && isMine(c)).map(pub);
+      const { blobs } = await s.list({ prefix: "checkins/" });
+      const count = {};
+      for (const b of blobs) { const id = b.key.split("/")[1]; count[id] = (count[id] || 0) + 1; }
+      const sessions = [], now = Date.now(), today = new Date().toISOString().slice(0, 10);
+      for await (const wk of weeksBetween(yearStart(), today)) for (const c of wk.courses) {
+        if (c.status === "draft" || c.cancelled || EXT_RE.test(c.cours) || startedAt(c) > now || !isMine(c)) continue;
+        sessions.push({ ...pub(c), minutes: Math.max(0, toMin(c.fin) - toMin(c.debut)), pointages: count[c.id] || 0 });
+      }
+      sessions.sort((a, b) => (b.date + b.debut).localeCompare(a.date + a.debut));
+      return json({ ok: true, name: teacher.nom, email, monday, week, sessions, from: yearStart(), colors: refs.colors || {} });
+    }
+
     // ---------- Administration ----------
     const me = await whoAmI(key);
     if (!me) return fail("Code d'accès incorrect.", 401);
     const can = (promo) => me.all || me.promos.includes(promo);
-    if (route === "admin/check") return json({ ok: true, me: { name: me.name, role: me.role, promos: me.all ? null : me.promos } });
+    if (route === "admin/check") return json({ ok: true, me: { name: me.name, role: me.role, readonly: !!me.readonly, filieres: me.filieres || [], promos: me.all ? null : me.promos } });
+    // Le doyen consulte tout mais ne modifie rien
+    if (me.readonly && (req.method === "POST" || ["admin/token", "admin/links"].includes(route) || route.startsWith("admin/users"))) return fail("Votre accès est en lecture seule.", 403);
+    // Liens personnels à transmettre (enseignants, étudiants d'une promotion)
+    if (route === "admin/links" && req.method === "GET") {
+      if (url.searchParams.get("type") === "student") {
+        const promo = clean(url.searchParams.get("promo"), 60);
+        if (!can(promo)) return fail(`Vous n'avez pas accès à la promotion ${promo}.`, 403);
+        const students = (await s.get(`promos/${slug(promo)}`, { type: "json" }))?.students || [];
+        return json({ ok: true, links: students.map((x) => ({ nom: x.nom, prenom: x.prenom, email: x.email, t: linkToken("etu", x.email) })) });
+      }
+      const teachers = ((await s.get("settings/refs", { type: "json" })) || {}).teachers || [];
+      return json({ ok: true, links: teachers.filter((t) => t.email).map((t) => ({ nom: t.nom, email: t.email, t: linkToken("ens", t.email) })) });
+    }
     // Chaque compte n'agit que sur les séances et promotions dont il est responsable
     if (ID_ROUTES.has(route) || (route === "admin/attendance" && url.searchParams.get("id"))) {
       const ses = await getSession(clean(body.id || url.searchParams.get("id"), 40));
@@ -222,12 +323,14 @@ export default async (req) => {
       if (me.role !== "super") return fail("Réservé à l'administrateur principal.", 403);
       const users = await getUsers();
       const save = async (list) => s.setJSON("settings/users", { users: list });
-      const normU = (b) => ({ name: clean(b.name, 80), email: clean(b.email, 120).toLowerCase(), role: b.role === "admin" ? "admin" : "responsable", promos: (Array.isArray(b.promos) ? b.promos : []).map((x) => clean(x, 60)).filter(Boolean) });
+      const normU = (b) => ({ name: clean(b.name, 80), email: clean(b.email, 120).toLowerCase(), role: ROLES.includes(b.role) ? b.role : "responsable",
+        promos: b.role === "responsable" ? (Array.isArray(b.promos) ? b.promos : []).map((x) => clean(x, 60)).filter(Boolean) : [],
+        filieres: b.role === "scolarite" ? (Array.isArray(b.filieres) ? b.filieres : []).filter((f) => FILIERES[f]) : [] });
+      const check = (u) => !u.name ? "Indiquez le nom de la personne." : u.role === "responsable" && !u.promos.length ? "Choisissez au moins une promotion." : u.role === "scolarite" && !u.filieres.length ? "Choisissez au moins une filière." : "";
       if (route === "admin/users" && req.method === "GET") return json({ ok: true, users: users.map(publicUser) });
       if (route === "admin/users" && req.method === "POST") {
         const u = normU(body);
-        if (!u.name) return fail("Indiquez le nom de la personne.");
-        if (u.role === "responsable" && !u.promos.length) return fail("Choisissez au moins une promotion.");
+        if (check(u)) return fail(check(u));
         const code = randomBytes(9).toString("base64url");
         const now = new Date().toISOString();
         users.push({ id: randomBytes(6).toString("base64url"), ...u, codeHash: codeHash(code), createdAt: now, lastCodeAt: now });
@@ -240,7 +343,7 @@ export default async (req) => {
         let code;
         if (body.resetCode) { code = randomBytes(9).toString("base64url"); u.codeHash = codeHash(code); u.lastCodeAt = new Date().toISOString(); }
         else if ("disabled" in body) u.disabled = !!body.disabled;
-        else { const n = normU(body); if (!n.name) return fail("Indiquez le nom de la personne."); if (n.role === "responsable" && !n.promos.length) return fail("Choisissez au moins une promotion."); Object.assign(u, n); }
+        else { const n = normU(body); if (check(n)) return fail(check(n)); Object.assign(u, n); }
         await save(users);
         return json({ ok: true, code, users: users.map(publicUser) });
       }
@@ -469,13 +572,15 @@ export default async (req) => {
     }
     // Listes de référence : salles et enseignants
     if (route === "admin/refs" && req.method === "GET") {
-      return json({ ok: true, rooms: [], teachers: [], colors: {}, ...((await s.get("settings/refs", { type: "json" })) || {}) });
+      const cur = (await s.get("settings/refs", { type: "json" })) || {};
+      return json({ ok: true, teachers: [], colors: {}, ...cur, rooms: cur.roomsSaved ? cur.rooms || [] : (cur.rooms && cur.rooms.length ? cur.rooms : DEFAULT_ROOMS), defaultRooms: !cur.roomsSaved });
     }
     if (route === "admin/refs" && req.method === "POST") {
       const cur = (await s.get("settings/refs", { type: "json" })) || { rooms: [], teachers: [] };
       if (Array.isArray(body.rooms)) {
         const seen = new Set();
         cur.rooms = body.rooms.map((r) => clean(r, 60)).filter((r) => r && !seen.has(norm(r)) && seen.add(norm(r)));
+        cur.roomsSaved = true;
       }
       if (Array.isArray(body.teachers)) {
         const seen = new Set();
@@ -578,11 +683,15 @@ export default async (req) => {
       const sessions = [];
       const teaching = [];
       const studentAbs = {};
+      const cancelled = [];
+      let held = 0;
       for (let m = mondayOf(from), n = 0; m <= to && n < 40; n++) {
         for (const c of (await getWeek(m)).courses) {
+          if (can(c.promotion) && c.cancelled && c.status !== "draft" && c.date >= from && c.date <= to) cancelled.push({ date: c.date, promotion: c.promotion, cours: c.cours, enseignant: c.enseignant });
           if (!can(c.promotion) || c.date < from || c.date > to || c.cancelled || c.status === "draft" || /externship|internship|stage/i.test(c.cours)) continue;
           // séance déjà commencée (heure du Maroc)
           if (new Date(`${c.date}T${c.debut}:00${process.env.TZ_OFFSET || "+00:00"}`).getTime() > now) continue;
+          held++;
           // heures enseignées : toutes les séances publiées, non annulées, déjà commencées
           if (c.enseignant) teaching.push({ date: c.date, debut: c.debut, fin: c.fin, promotion: c.promotion, groupe: c.groupe, cours: c.cours, salle: c.salle, enseignant: c.enseignant, minutes: Math.max(0, toMin(c.fin) - toMin(c.debut)), pointages: (present[c.id] || new Set()).size });
           const roster = byPromo[c.promotion];
@@ -600,7 +709,7 @@ export default async (req) => {
         const d = new Date(m + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 7); m = d.toISOString().slice(0, 10);
       }
       const students = Object.values(studentAbs).filter((x) => x.absences > 0).sort((a, b) => b.absences / b.seances - a.absences / a.seances || b.absences - a.absences);
-      return json({ ok: true, from, to, sessions, students, teaching, promos: rosters.map((p) => ({ name: p.name, count: p.students.length })) });
+      return json({ ok: true, from, to, held, sessions, students, teaching, cancelled, promos: rosters.map((p) => ({ name: p.name, count: p.students.length })) });
     }
 
     return fail("Route inconnue.", 404);
