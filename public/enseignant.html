@@ -15,26 +15,29 @@ button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}</styl
 <body>
 <div class="logobar"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"></div>
 <div class="top"><div class="brand">UM6P · FMS · MON ESPACE ENSEIGNANT</div><h1 id="title">Mon espace</h1><div class="who" id="who"><small>Accès</small><b>Enseignant</b><span id="whoS"></span></div></div>
+<nav class="topnav"><a data-v="planning" href="#planning">Mon planning</a><a data-v="projeter" href="#projeter">Projeter le code</a><a data-v="heures" href="#heures">Heures enseignées</a><a data-v="assiduite" href="#assiduite">Présence des étudiants</a></nav>
 <div class="wrap">
   <div class="card" id="msg"><p class="muted" style="margin:0">Chargement…</p></div>
   <div id="app" hidden>
-    <div class="card" id="projCard"><h2 style="margin-top:0">Code de présence à projeter</h2>
+    <div class="card" id="projCard" data-view="projeter planning"><h2 style="margin-top:0">Code de présence à projeter</h2>
       <p class="muted" style="margin-top:-4px">Au début du cours, ouvrez cette page sur l’ordinateur de la salle et projetez-la : elle affiche le QR code et un code à 4 chiffres qui change chaque minute. Les étudiants scannent ou tapent le code. Le pointage ferme 15 minutes après le début du cours.</p>
       <div class="row" id="projBtns"></div></div>
-    <div class="card" style="overflow-x:auto">
+    <div class="card" data-view="planning" style="overflow-x:auto">
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">Mon planning</h2>
         <div class="weeknav"><button class="ghost small" id="prev">‹ Semaine précédente</button><input type="date" id="week" style="width:auto"><button class="ghost small" id="next">Semaine suivante ›</button></div></div>
       <div class="chips" id="pchips" style="margin-top:12px"></div>
       <div id="out" style="margin-top:14px"></div>
     </div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Mes heures enseignées</h2>
+    <div class="card" data-view="heures assiduite">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0" id="perT">Mes heures enseignées</h2>
         <div class="chips" id="per"><button class="chip" data-per="month">Ce mois</button><button class="chip" data-per="sem">Ce semestre</button><button class="chip on" data-per="year">Depuis la rentrée</button></div></div>
       <div class="tiles" id="tiles" style="margin-top:14px"></div>
       <p class="muted" style="margin:12px 0 0">Séances du planning publié, non annulées et déjà commencées. « Confirmées » : au moins un étudiant a pointé pendant la séance.</p>
     </div>
-    <div class="card"><h2>Par promotion</h2><div style="overflow-x:auto"><table id="byP"></table></div></div>
-    <div class="card"><h2>Détail des séances</h2><div style="overflow-x:auto"><table id="hist"></table></div></div>
+    <div class="card" data-view="heures"><h2>Par promotion</h2><div style="overflow-x:auto"><table id="byP"></table></div></div>
+    <div class="card" data-view="heures"><h2>Détail des séances</h2><div style="overflow-x:auto"><table id="hist"></table></div></div>
+    <div class="card" data-view="assiduite"><h2>Taux de présence par matière et par promotion</h2><div style="overflow-x:auto"><table id="aMat"></table></div></div>
+    <div class="card" data-view="assiduite"><h2>Séance par séance</h2><p class="muted" style="margin-top:-6px">« Démarrage » : moment où le code de présence a été projeté pour la première fois.</p><div style="overflow-x:auto"><table id="aSes"></table></div></div>
   </div>
 </div>
 <script src="/cal.js"></script>
@@ -44,7 +47,9 @@ const C=FMSCal,$=i=>document.getElementById(i),esc=C.esc;
 const q=new URLSearchParams(location.search);
 let e=q.get('e'),t=q.get('t');
 if(!e||!t){try{const u=new URL(localStorage.getItem('pt_ens')||'',location.origin);e=u.searchParams.get('e');t=u.searchParams.get('t');}catch(x){}}
-let D=null,per='year',pf='';
+let D=null,per='year',pf='';const DEF='planning';
+function showView(){const v=(location.hash||'#'+DEF).slice(1);document.querySelectorAll('[data-view]').forEach(x=>{x.hidden=!x.dataset.view.split(' ').includes(v);});document.querySelectorAll('.topnav a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));}
+addEventListener('hashchange',()=>{showView();scrollTo(0,0);if(D)render();});showView();
 $('week').value=C.mondayOf(q.get('semaine')||C.today());
 const hrs=m=>{const h=Math.floor(m/60),mm=m%60;return `${h} h${mm?String(mm).padStart(2,'0'):''}`;};
 function fromOf(){const d=C.today();if(per==='month')return d.slice(0,8)+'01';if(per==='sem'){const m=+d.slice(5,7),y=d.slice(0,4);return m>=9?`${y}-09-01`:m>=2?`${y}-02-01`:`${+y-1}-09-01`;}return D.from;}
@@ -70,6 +75,12 @@ function render(){
   document.querySelectorAll('[data-per]').forEach(b=>b.classList.toggle('on',b.dataset.per===per));
   const by={};S.forEach(x=>{const o=by[x.promotion]=by[x.promotion]||{p:x.promotion,n:0,m:0,ok:0,mats:new Set()};o.n++;o.m+=x.minutes;if(x.pointages)o.ok+=x.minutes;o.mats.add(C.matName(x.cours));});
   $('byP').innerHTML=`<thead><tr><th>Promotion</th><th>Matières</th><th>Séances</th><th>Heures</th><th>Heures confirmées</th></tr></thead><tbody>${Object.values(by).sort((a,b)=>b.m-a.m).map(o=>`<tr><td><b>${esc(o.p)}</b></td><td>${esc([...o.mats].join(', '))}</td><td>${o.n}</td><td><b>${hrs(o.m)}</b></td><td>${hrs(o.ok)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">Aucune séance sur cette période.</td></tr>'}</tbody>`;
+  const pc=(a,b)=>b?Math.round(a/b*100):0,bar=r=>`<div class="bar"><i style="width:${r}%"></i></div>`;
+  const W=S.filter(x=>x.expected),tE=W.reduce((a,x)=>a+x.expected,0),tP=W.reduce((a,x)=>a+Math.min(x.pointages,x.expected),0);
+  $('perT').textContent=location.hash==='#assiduite'?`Présence des étudiants dans mes cours · ${tE?pc(tP,tE)+' %':'—'}`:'Mes heures enseignées';
+  const bm={};W.forEach(x=>{const k=x.promotion+'|'+C.matKey(x.cours),o=bm[k]=bm[k]||{p:x.promotion,n:C.matName(x.cours),s:0,e:0,q:0};o.s++;o.e+=x.expected;o.q+=Math.min(x.pointages,x.expected);});
+  $('aMat').innerHTML=`<thead><tr><th>Promotion</th><th>Matière</th><th>Séances</th><th>Présences</th><th>Taux</th><th></th></tr></thead><tbody>${Object.values(bm).sort((a,b)=>a.q/a.e-b.q/b.e).map(o=>`<tr><td>${esc(o.p)}</td><td><b>${esc(o.n)}</b></td><td>${o.s}</td><td>${o.q} / ${o.e}</td><td><b>${pc(o.q,o.e)} %</b></td><td style="width:26%">${bar(pc(o.q,o.e))}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Pas encore de données (la liste des étudiants de la promotion doit être enregistrée).</td></tr>'}</tbody>`;
+  $('aSes').innerHTML=`<thead><tr><th>Date</th><th>Horaire</th><th>Promotion</th><th>Cours</th><th>Démarrage</th><th>Présents</th><th>Taux</th></tr></thead><tbody>${S.map(x=>`<tr><td>${C.fmtLong(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${esc(x.promotion)}</td><td>${esc(x.cours)}</td><td>${x.opened==null?'—':x.opened<=5?'à l’heure':'+'+x.opened+' min'}</td><td>${x.pointages}${x.expected?' / '+x.expected:''}</td><td>${x.expected?'<b>'+pc(Math.min(x.pointages,x.expected),x.expected)+' %</b>':'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Aucune séance sur cette période.</td></tr>'}</tbody>`;
   $('hist').innerHTML=`<thead><tr><th>Date</th><th>Horaire</th><th>Durée</th><th>Promotion</th><th>Cours</th><th>Salle</th><th>Étudiants pointés</th></tr></thead><tbody>${S.map(x=>`<tr><td>${C.fmtLong(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${hrs(x.minutes)}</td><td>${esc(x.promotion)}${x.groupe?' · '+esc(x.groupe):''}</td><td>${esc(x.cours)}</td><td>${esc(x.salle)}</td><td>${x.pointages}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Aucune séance sur cette période.</td></tr>'}</tbody>`;
 }
 document.addEventListener('click',ev=>{if(!D)return;const a=ev.target.closest('[data-per]');if(a){per=a.dataset.per;render();return;}const b=ev.target.closest('[data-pf]');if(b){pf=b.dataset.pf;render();}});

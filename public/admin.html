@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="/import.js"></script>
 <style>
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 20px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:-8px 0 20px;position:sticky;top:0;z-index:45;background:rgba(244,241,234,.96);backdrop-filter:blur(6px);padding:10px 0;border-bottom:1px solid var(--line)}
 .tabs button{background:#fff;color:var(--main);border:2px solid var(--line);min-height:40px}
 .tabs button.on{background:var(--main);color:#fff;border-color:var(--main)}
 .day{margin:22px 0 8px;font-weight:700;color:var(--main);font-size:16px}
@@ -27,6 +27,7 @@ td input.cell.saved{border-color:var(--bright);background:#eef8f0}
 .tile b{display:block;font-size:28px;line-height:1.1;color:var(--main)}
 .tile span{font-size:13px;color:var(--muted)}
 .tile.warn b{color:#c56a12}
+.pill.ok{background:#e6f4ea;color:#1f7a3a}.pill.warn{background:#fdecea;color:#b3261e}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
 .fcard{border:2px solid var(--line);border-radius:14px;padding:14px 16px}
 .fcard h3{margin:0 0 8px;font-size:16px;color:var(--main)}
@@ -120,26 +121,32 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
       <button class="ghost" id="logout" style="margin-left:auto">Se déconnecter</button>
     </div>
 
-    <!-- TABLEAU DE BORD DU DOYEN -->
+    <!-- TABLEAU DE BORD (doyen, scolarité) -->
     <section id="t-dean" hidden>
       <div class="card">
-        <div class="row" style="justify-content:space-between">
-          <div><h2 style="margin:0">Tableau de bord de la faculté</h2><p class="muted" style="margin:4px 0 0" id="dPeriod"></p></div>
-          <div class="row" id="dPresets"><button class="chip" data-dk="week">Cette semaine</button><button class="chip" data-dk="month">Ce mois</button><button class="chip" data-dk="sem">Ce semestre</button><button class="chip on" data-dk="year">Depuis la rentrée</button><button class="ghost small" id="dExport">Exporter (Excel)</button></div>
+        <div class="row" style="justify-content:space-between;align-items:flex-start">
+          <div><h2 style="margin:0" id="dTitle">Tableau de bord</h2><p class="muted" style="margin:4px 0 0" id="dPeriod"></p></div>
+          <div class="row" id="dPresets"><button class="chip" data-dk="day">Jour</button><button class="chip on" data-dk="week">Semaine</button><button class="chip" data-dk="month">Mois</button><button class="chip" data-dk="sem">Semestre</button><button class="chip" data-dk="year">Année</button></div>
         </div>
+        <div class="row" style="margin-top:12px"><button class="ghost small" id="dPrev">‹ Précédent</button><input type="date" id="dRef" style="width:auto"><button class="ghost small" id="dNext">Suivant ›</button><button class="ghost small" id="dToday">Aujourd’hui</button>
+          <select id="dPromoF" style="width:auto"><option value="">Toutes les promotions</option></select><button class="ghost small" id="dExport" style="margin-left:auto">Exporter (Excel)</button></div>
         <div class="tiles" id="dTiles" style="margin-top:16px"></div>
       </div>
-      <div class="card"><h2>Par filière</h2><div class="fgrid" id="dFil"></div></div>
-      <div class="card"><h2>Taux de présence semaine par semaine</h2><div id="dTrend"></div></div>
+      <div class="card" id="dDayCard" hidden><h2>Séances de la journée</h2><div style="overflow-x:auto"><table id="dDay"></table></div></div>
+      <div class="card" id="dFilCard"><h2>Par filière</h2><div class="fgrid" id="dFil"></div></div>
+      <div class="card" id="dTrendCard"><h2 id="dTrendT">Évolution du taux de présence</h2><div id="dTrend"></div></div>
+      <div class="card"><h2>Taux de présence par matière et par promotion</h2><p class="muted" style="margin-top:-6px">Du moins suivi au mieux suivi. Filtrez une promotion avec la liste en haut.</p><div style="overflow-x:auto"><table id="dMatP"></table></div></div>
+      <div class="card"><h2>Présence des enseignants</h2><p class="muted" style="margin-top:-6px">Une séance est « démarrée » quand le code de présence a été projeté ou qu’au moins un étudiant a pointé. « À l’heure » : code projeté au plus tard 5 minutes après le début.</p><div style="overflow-x:auto"><table id="dTeach"></table></div></div>
       <div class="card"><h2>Par promotion</h2><div style="overflow-x:auto"><table id="dPromo"></table></div></div>
       <div class="grid2">
-        <div class="card"><h2>Matières les moins suivies</h2><div style="overflow-x:auto"><table id="dMat"></table></div></div>
-        <div class="card"><h2>Heures enseignées (10 premiers)</h2><div style="overflow-x:auto"><table id="dTeach"></table></div></div>
+        <div class="card"><h2>Par jour de la semaine</h2><div style="overflow-x:auto"><table id="dDow"></table></div></div>
+        <div class="card"><h2>Matin ou après-midi</h2><div style="overflow-x:auto"><table id="dSlot"></table></div></div>
       </div>
-      <p class="muted">Calculé sur les séances publiées, non annulées et déjà commencées (stages et externats exclus). Le taux de présence porte sur les promotions dont la liste d’étudiants est enregistrée. « À suivre » : plus de 20 % d’absences sur au moins 4 séances.</p>
+      <div class="card"><h2>Séances à vérifier</h2><p class="muted" style="margin-top:-6px">Séances passées sans code projeté ni aucun pointage : cours non assuré, ou pointage oublié.</p><div style="overflow-x:auto"><table id="dCheck"></table></div></div>
+      <p class="muted">Calculé sur les séances publiées, non annulées et déjà commencées (stages et externats exclus). Le taux de présence porte sur les promotions dont la liste d’étudiants est enregistrée. « En retard » : pointage plus de 5 minutes après le début. « À suivre » : plus de 20 % d’absences sur au moins 4 séances.</p>
     </section>
 
-    <!-- ESPACES ÉTUDIANTS ET ENSEIGNANTS -->
+    <!-- ESPACES PERSONNELS : ÉTUDIANTS ET ENSEIGNANTS -->
     <section id="t-links" hidden>
       <div class="card">
         <h2>Espaces personnels</h2>
@@ -389,7 +396,7 @@ async function start(){
     document.querySelector('.tabs button[data-tab=events]').hidden=true;$('sCard').hidden=true;$('tCard').hidden=true;}
   $('accessTab').hidden=ME.role!=='super';
   $('meName').textContent=ME.name?`Connecté : ${ME.name}${ME.role==='scolarite'&&ME.filieres.length?' · Scolarité '+ME.filieres.join(', '):ME.role==='doyen'?' · Doyen (consultation)':''}`:'';
-  $('deanTab').hidden=!!ME.promos;
+  $('deanTab').hidden=false;
   const WHO={super:['Administrateur principal','Toutes les promotions · gestion des accès'],admin:['Administrateur','Toutes les promotions'],doyen:['Doyen','Toute la faculté · consultation seule'],scolarite:['Gestionnaire de scolarité','Filière '+(ME.filieres||[]).join(', ')],responsable:['Responsable de promotion',(ME.promos||[]).join(', ')]}[ME.role]||[ME.role,''];
   $('who').innerHTML=`<small>Accès</small><b>${esc(WHO[0])}</b><span>${esc(ME.name)}${WHO[1]?' · '+esc(WHO[1]):''}</span>`;$('who').hidden=false;$('meName').hidden=true;
   if(ME.readonly){document.body.classList.add('ro');['import','promos','refs','emails','events','links'].forEach(t=>{document.querySelector(`.tabs button[data-tab=${t}]`).hidden=true;});}
@@ -406,7 +413,7 @@ async function start(){
   $('weekDate').value=mondayOf(new URLSearchParams(location.search).get('semaine')||new Date().toISOString().slice(0,10));
   $('pWeek').value=$('weekDate').value;
   $('lPromo').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');
-  if(ME.readonly)document.querySelector('.tabs button[data-tab=dean]').click();else loadWeek();
+  if(ME.readonly||ME.role==='scolarite')document.querySelector('.tabs button[data-tab=dean]').click();else loadWeek();
 }
 $('lf').onsubmit=e=>{e.preventDefault();key=$('key').value.trim();try{sessionStorage.setItem('pt_admin',key);if($('remember').checked)localStorage.setItem('pt_admin',key);}catch(x){}start();};
 $('logout').onclick=()=>{try{sessionStorage.removeItem('pt_admin');localStorage.removeItem('pt_admin');}catch(e){}location.reload();};
@@ -420,7 +427,7 @@ document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button[dat
   if(b.dataset.tab==='kpis'&&!kData)kPreset('sem');
   if(b.dataset.tab==='refs')loadRefs(true);
   if(b.dataset.tab==='access')loadUsers();
-  if(b.dataset.tab==='dean'&&!dData)dPreset('year');
+  if(b.dataset.tab==='dean'&&!dData)dPreset('week');
   if(b.dataset.tab==='links')loadLinks();};
 
 // ---------- PLANNING ----------
@@ -997,63 +1004,96 @@ $('uList').addEventListener('click',async e=>{
   if(b.dataset.ux){if(!confirm(`Supprimer l’accès de ${u.name} ?`))return;const r=await post('admin/users-delete',{id});if(r.ok){users=r.users;renderUsers();}}
 });
 
-// ---------- TABLEAU DE BORD DU DOYEN ----------
-let dData=null;
+// ---------- TABLEAU DE BORD (doyen, scolarité) ----------
+let dData=null,dKind='week';
 const FIL_OF=p=>FILS.find(f=>p.startsWith(f))||'Autre';
-function dPreset(k){
-  const t=new Date().toISOString().slice(0,10),y=+t.slice(0,4),mo=+t.slice(5,7);let a;
-  if(k==='week')a=mondayOf(t);else if(k==='month')a=t.slice(0,8)+'01';
-  else if(k==='sem')a=mo>=9?`${y}-09-01`:mo>=2?`${y}-02-01`:`${y-1}-09-01`;else a=mo>=9?`${y}-09-01`:`${y-1}-09-01`;
-  document.querySelectorAll('#dPresets [data-dk]').forEach(x=>x.classList.toggle('on',x.dataset.dk===k));loadDean(a,t);}
-$('dPresets').addEventListener('click',e=>{const b=e.target.closest('[data-dk]');if(b)dPreset(b.dataset.dk);});
-async function loadDean(from,to){
+const JRS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+const todayStr=()=>{const n=new Date();return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;};
+const addD=(d,n)=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);};
+const lastOfMonth=d=>{const t=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7),0));return t.toISOString().slice(0,10);};
+function dRange(k,ref){const y=+ref.slice(0,4),mo=+ref.slice(5,7);
+  if(k==='day')return [ref,ref];
+  if(k==='week'){const m=mondayOf(ref);return [m,addD(m,6)];}
+  if(k==='month')return [ref.slice(0,8)+'01',lastOfMonth(ref)];
+  if(k==='sem'){if(mo>=9)return [`${y}-09-01`,`${y+1}-01-31`];if(mo===1)return [`${y-1}-09-01`,`${y}-01-31`];return [`${y}-02-01`,`${y}-07-31`];}
+  return mo>=9?[`${y}-09-01`,`${y+1}-07-31`]:[`${y-1}-09-01`,`${y}-07-31`];}
+function dShift(dir){const r=$('dRef').value||todayStr(),[a,b]=dRange(dKind,r);
+  $('dRef').value=dKind==='day'?addD(r,dir):dKind==='week'?addD(r,7*dir):dir<0?addD(a,-1):addD(b,1);loadDean();}
+$('dPresets').addEventListener('click',e=>{const b=e.target.closest('[data-dk]');if(!b)return;dKind=b.dataset.dk;loadDean();});
+$('dPrev').onclick=()=>dShift(-1);$('dNext').onclick=()=>dShift(1);$('dToday').onclick=()=>{$('dRef').value=todayStr();loadDean();};
+$('dRef').onchange=loadDean;$('dPromoF').onchange=()=>dData&&renderDean();
+function dPreset(k){dKind=k;if(!$('dRef').value)$('dRef').value=todayStr();loadDean();}
+async function loadDean(){
+  document.querySelectorAll('#dPresets [data-dk]').forEach(x=>x.classList.toggle('on',x.dataset.dk===dKind));
+  const [from,to0]=dRange(dKind,$('dRef').value||todayStr()),to=to0>todayStr()?todayStr():to0;
+  if(!$('dPromoF').options[1])$('dPromoF').innerHTML='<option value="">Toutes les promotions</option>'+PROMOS.map(p=>`<option>${p}</option>`).join('');
   $('dTiles').innerHTML='<p class="muted">Chargement…</p>';
+  if(from>to){dData={from,to:to0,held:0,sessions:[],teaching:[],students:[],cancelled:[],promos:[]};renderDean();return;}
   const r=await get(`admin/kpis?from=${from}&to=${to}`);if(!r.ok){$('dTiles').innerHTML=`<p class="err">${esc(r.error)}</p>`;return;}
-  dData=r;renderDean();}
-const teachKey=n=>{const t=teacherByName(n);return t?t.nom:n.trim();};
+  dData={...r,to:to0};renderDean();}
+const teachKey=n=>{const t=teacherByName(n);return t?t.nom:n.trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[\s-])\S/g,c=>c.toUpperCase());};
 function deanStats(){
-  const {sessions,teaching,students,cancelled,promos}=dData;
-  const E=sessions.reduce((a,x)=>a+x.expected,0),P=sessions.reduce((a,x)=>a+x.present,0);
+  const pf=$('dPromoF').value,keep=x=>!pf||x.promotion===pf;
+  const sessions=dData.sessions.filter(keep),teaching=dData.teaching.filter(keep),students=dData.students.filter(keep),cancelled=(dData.cancelled||[]).filter(keep),promos=dData.promos.filter(x=>!pf||x.name===pf);
+  const E=sessions.reduce((a,x)=>a+x.expected,0),P=sessions.reduce((a,x)=>a+x.present,0),L=sessions.reduce((a,x)=>a+(x.late||0),0);
   const minutes=teaching.reduce((a,x)=>a+x.minutes,0);
-  const teachers={};teaching.forEach(x=>x.enseignant.split(/\s*\/\s*/).filter(Boolean).forEach(n=>{const k=teachKey(n),o=teachers[k]=teachers[k]||{nom:k,m:0,n:0,promos:new Set()};o.m+=x.minutes;o.n++;o.promos.add(x.promotion);}));
+  const started=teaching.filter(x=>x.opened!=null||x.pointages>0),onTime=teaching.filter(x=>x.opened!=null&&x.opened<=5),withOpen=teaching.filter(x=>x.opened!=null);
+  const teachers={};teaching.forEach(x=>x.enseignant.split(/\s*\/\s*/).filter(Boolean).forEach(n=>{const k=teachKey(n),o=teachers[k]=teachers[k]||{nom:k,m:0,mOk:0,n:0,st:0,ot:0,op:0,delay:0,e:0,p:0,promos:new Set()};
+    o.n++;o.m+=x.minutes;o.promos.add(x.promotion);if(x.opened!=null||x.pointages>0){o.st++;o.mOk+=x.minutes;}if(x.opened!=null){o.op++;o.delay+=x.opened;if(x.opened<=5)o.ot++;}}));
+  sessions.forEach(x=>(x.enseignant||'').split(/\s*\/\s*/).filter(Boolean).forEach(n=>{const o=teachers[teachKey(n)];if(o){o.e+=x.expected;o.p+=x.present;}}));
   const risk=students.filter(x=>x.seances>=4&&x.absences/x.seances>0.2);
-  const byP={};const P0=p=>byP[p]=byP[p]||{p,f:FIL_OF(p),n:0,e:0,pr:0,m:0,cx:0,risk:0,count:(promos.find(x=>x.name===p)||{}).count||0};
-  promos.forEach(x=>P0(x.name));sessions.forEach(x=>{const o=P0(x.promotion);o.n++;o.e+=x.expected;o.pr+=x.present;});
-  teaching.forEach(x=>{P0(x.promotion).m+=x.minutes;});(cancelled||[]).forEach(x=>{P0(x.promotion).cx++;});risk.forEach(x=>{P0(x.promotion).risk++;});
+  const byP={};const P0=p=>byP[p]=byP[p]||{p,f:FIL_OF(p),n:0,e:0,pr:0,late:0,m:0,cx:0,risk:0,count:(promos.find(x=>x.name===p)||{}).count||0};
+  promos.forEach(x=>P0(x.name));sessions.forEach(x=>{const o=P0(x.promotion);o.n++;o.e+=x.expected;o.pr+=x.present;o.late+=x.late||0;});
+  teaching.forEach(x=>{P0(x.promotion).m+=x.minutes;});cancelled.forEach(x=>{P0(x.promotion).cx++;});risk.forEach(x=>{P0(x.promotion).risk++;});
   const byF={};Object.values(byP).forEach(o=>{const f=byF[o.f]=byF[o.f]||{f:o.f,n:0,e:0,pr:0,m:0,cx:0,risk:0,count:0,promos:0};['n','e','pr','m','cx','risk','count'].forEach(k=>f[k]+=o[k]);f.promos++;});
-  const byW={};sessions.forEach(x=>{const w=mondayOf(x.date),o=byW[w]=byW[w]||{w,e:0,p:0,byF:{}};o.e+=x.expected;o.p+=x.present;const f=o.byF[FIL_OF(x.promotion)]=o.byF[FIL_OF(x.promotion)]||{e:0,p:0};f.e+=x.expected;f.p+=x.present;});
-  const byM={};sessions.forEach(x=>{const k=matKey(x.cours),o=byM[k]=byM[k]||{name:String(x.cours).split(/\s+[–-]\s+/)[0],n:0,e:0,p:0,promos:new Set()};o.n++;o.e+=x.expected;o.p+=x.present;o.promos.add(x.promotion);});
-  return {E,P,minutes,teachers:Object.values(teachers).sort((a,b)=>b.m-a.m),risk,byP:Object.values(byP),byF:FILS.map(f=>byF[f]).filter(Boolean),byW:Object.values(byW).sort((a,b)=>a.w.localeCompare(b.w)),byM:Object.values(byM).filter(x=>x.e).sort((a,b)=>a.p/a.e-b.p/b.e)};}
-function trendSVG(weeks){
-  if(weeks.length<2)return '<p class="muted">Il faut au moins deux semaines de cours pour tracer l’évolution.</p>';
-  const W=900,H=230,L=44,R=16,T=14,B=34,x=i=>L+i*(W-L-R)/(weeks.length-1),y=v=>T+(1-v/100)*(H-T-B);
+  const bucket=x=>dKind==='week'||dKind==='day'?x.date:mondayOf(x.date);
+  const byW={};sessions.forEach(x=>{const w=bucket(x),o=byW[w]=byW[w]||{w,e:0,p:0,byF:{}};o.e+=x.expected;o.p+=x.present;const f=o.byF[FIL_OF(x.promotion)]=o.byF[FIL_OF(x.promotion)]||{e:0,p:0};f.e+=x.expected;f.p+=x.present;});
+  const byMP={};sessions.forEach(x=>{const k=x.promotion+'|'+matKey(x.cours),o=byMP[k]=byMP[k]||{promo:x.promotion,name:String(x.cours).split(/\s+[–-]\s+/)[0],n:0,e:0,p:0,profs:new Set()};o.n++;o.e+=x.expected;o.p+=x.present;if(x.enseignant)o.profs.add(x.enseignant);});
+  const dow={},slot={};sessions.forEach(x=>{const d=(new Date(x.date+'T12:00:00').getDay()+6)%7,o=dow[d]=dow[d]||{d,n:0,e:0,p:0};o.n++;o.e+=x.expected;o.p+=x.present;
+    const sl=toMin(x.debut)<13*60?'Matin (avant 13 h)':'Après-midi (13 h et après)',q=slot[sl]=slot[sl]||{sl,n:0,e:0,p:0,late:0};q.n++;q.e+=x.expected;q.p+=x.present;q.late+=x.late||0;});
+  const check=teaching.filter(x=>x.opened==null&&!x.pointages);
+  return {sessions,teaching,E,P,L,minutes,started,onTime,withOpen,teachers:Object.values(teachers).sort((a,b)=>b.m-a.m),risk,cancelled,promos,byP:Object.values(byP),byF:FILS.map(f=>byF[f]).filter(Boolean),byW:Object.values(byW).sort((a,b)=>a.w.localeCompare(b.w)),byMP:Object.values(byMP).filter(x=>x.e).sort((a,b)=>a.p/a.e-b.p/b.e),dow:Object.values(dow).sort((a,b)=>a.d-b.d),slot:Object.values(slot),check};}
+function trendSVG(pts){
+  if(pts.length<2)return '<p class="muted">Il faut au moins deux points de mesure sur la période pour tracer l’évolution.</p>';
+  const W=900,H=230,L=44,R=16,T=14,B=34,x=i=>L+i*(W-L-R)/(pts.length-1),y=v=>T+(1-v/100)*(H-T-B);
   const FC={'Médecine':'#00543f','Pharmacie':'#1565c0','Soins infirmiers':'#ad1457','Kinésithérapie':'#ef6c00'};
   let g='';[0,25,50,75,100].forEach(v=>{g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e3eae5"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#5d7a71">${v} %</text>`;});
-  const step=Math.ceil(weeks.length/10);weeks.forEach((w,i)=>{if(i%step===0)g+=`<text x="${x(i)}" y="${H-12}" text-anchor="middle" font-size="11" fill="#5d7a71">${fmtD(w.w).slice(0,5)}</text>`;});
-  const line=(vals,col,wd,dash)=>{const pts=vals.map((v,i)=>v==null?null:[x(i),y(v)]);let d='',on=false;pts.forEach(p=>{if(!p){on=false;return;}d+=(on?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);on=true;});return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${wd}" ${dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round"/>`;};
-  const fils=FILS.filter(f=>weeks.some(w=>w.byF[f]));
-  fils.forEach(f=>{g+=line(weeks.map(w=>w.byF[f]?.e?w.byF[f].p/w.byF[f].e*100:null),FC[f],1.6,true);});
-  const glob=weeks.map(w=>w.e?w.p/w.e*100:null);g+=line(glob,'#17352c',3);
-  glob.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="#17352c"><title>Semaine du ${fmtD(weeks[i].w)} : ${Math.round(v)} %</title></circle>`;});
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:280px" role="img" aria-label="Taux de présence par semaine">${g}</svg><div class="legend" style="border:0;margin-top:4px;padding-top:0"><span><span class="sw" style="background:#17352c"></span>Toute la faculté</span>${fils.map(f=>`<span><span class="sw" style="background:${FC[f]}"></span>${f} (pointillés)</span>`).join('')}</div>`;}
+  const step=Math.ceil(pts.length/12);pts.forEach((w,i)=>{if(i%step===0)g+=`<text x="${x(i)}" y="${H-12}" text-anchor="middle" font-size="11" fill="#5d7a71">${dKind==='week'?JRS[(new Date(w.w+'T12:00:00').getDay()+6)%7].slice(0,3)+' '+fmtD(w.w).slice(0,5):fmtD(w.w).slice(0,5)}</text>`;});
+  const line=(vals,col,wd,dash)=>{let d='',on=false;vals.forEach((v,i)=>{if(v==null){on=false;return;}d+=(on?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);on=true;});return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${wd}" ${dash?'stroke-dasharray="5 4"':''} stroke-linejoin="round"/>`;};
+  const fils=FILS.filter(f=>pts.some(w=>w.byF[f]));if(fils.length>1)fils.forEach(f=>{g+=line(pts.map(w=>w.byF[f]?.e?w.byF[f].p/w.byF[f].e*100:null),FC[f],1.6,true);});
+  const glob=pts.map(w=>w.e?w.p/w.e*100:null);g+=line(glob,'#17352c',3);
+  glob.forEach((v,i)=>{if(v!=null)g+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="#17352c"><title>${fmtD(pts[i].w)} : ${Math.round(v)} %</title></circle>`;});
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:280px" role="img" aria-label="Taux de présence">${g}</svg><div class="legend" style="border:0;margin-top:4px;padding-top:0"><span><span class="sw" style="background:#17352c"></span>${$('dPromoF').value||'Ensemble'}</span>${fils.length>1?fils.map(f=>`<span><span class="sw" style="background:${FC[f]}"></span>${f} (pointillés)</span>`).join(''):''}</div>`;}
+const pctTxt=(a,b)=>b?pct(a,b)+' %':'—';
 function renderDean(){
-  const S=deanStats(),d=dData;
-  $('dPeriod').textContent=`Du ${fmtD(d.from)} au ${fmtD(d.to)}`;
-  const nStud=d.promos.reduce((a,x)=>a+x.count,0);
-  $('dTiles').innerHTML=[[pct(S.P,S.E)+' %','taux de présence global'],[d.held??d.teaching.length,'séances tenues'],[hrs(S.minutes),'heures enseignées'],[S.teachers.length,'enseignants actifs'],[nStud,'étudiants inscrits (listes enregistrées)'],[S.risk.length,'étudiants à suivre',S.risk.length?'warn':''],[(d.cancelled||[]).length,'séances annulées',(d.cancelled||[]).length?'warn':'']]
+  const S=deanStats(),d=dData,KL={day:'Jour',week:'Semaine',month:'Mois',sem:'Semestre',year:'Année universitaire'}[dKind];
+  $('dTitle').textContent=`Tableau de bord · ${KL}${$('dPromoF').value?' · '+$('dPromoF').value:''}`;
+  $('dPeriod').textContent=d.from===d.to?`${fmtD(d.from)}`:`Du ${fmtD(d.from)} au ${fmtD(d.to)}`;
+  const nStud=S.promos.reduce((a,x)=>a+x.count,0),T=S.teaching.length;
+  $('dTiles').innerHTML=[[pctTxt(S.P,S.E),'taux de présence des étudiants'],[d.held!=null&&!$('dPromoF').value?d.held:T,'séances tenues'],[hrs(S.minutes),'heures enseignées'],[pctTxt(S.started.length,T),'séances démarrées (enseignant présent)'],[pctTxt(S.onTime.length,S.withOpen.length),'séances commencées à l’heure'],[pctTxt(S.L,S.P),'pointages en retard (+5 min)',S.P&&S.L/S.P>.15?'warn':''],[S.teachers.length,'enseignants actifs'],[nStud,'étudiants inscrits'],[S.risk.length,'étudiants à suivre',S.risk.length?'warn':''],[S.cancelled.length,'séances annulées',S.cancelled.length?'warn':''],[S.check.length,'séances à vérifier',S.check.length?'warn':'']]
     .map(([v,l,c])=>`<div class="tile ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('dDayCard').hidden=dKind!=='day';
+  if(dKind==='day'){const ss=S.teaching.slice().sort((a,b)=>a.debut.localeCompare(b.debut)||a.promotion.localeCompare(b.promotion));
+    $('dDay').innerHTML=`<thead><tr><th>Horaire</th><th>Promotion</th><th>Cours</th><th>Enseignant</th><th>Salle</th><th>Démarrage</th><th>Présents</th><th>Taux</th></tr></thead><tbody>${ss.map(x=>{const se=S.sessions.find(y=>y.date===x.date&&y.debut===x.debut&&y.promotion===x.promotion&&y.cours===x.cours);return `<tr><td>${x.debut}–${x.fin}</td><td>${esc(x.promotion)}${x.groupe?' · '+esc(x.groupe):''}</td><td><b>${esc(x.cours)}</b></td><td>${esc(x.enseignant)}</td><td>${esc(x.salle||'')}</td><td>${x.opened!=null?(x.opened<=5?'<span class="pill ok">à l’heure</span>':`<span class="pill">+${x.opened} min</span>`):x.pointages?'<span class="pill ok">pointages</span>':'<span class="pill warn">non démarrée</span>'}</td><td>${se?se.present+' / '+se.expected:x.pointages}</td><td>${se?`<b>${pctTxt(se.present,se.expected)}</b>`:''}</td></tr>`;}).join('')||'<tr><td colspan="8" class="muted">Aucune séance commencée ce jour-là.</td></tr>'}</tbody>`;}
+  $('dFilCard').hidden=S.byF.length<2;
   $('dFil').innerHTML=S.byF.map(f=>`<div class="fcard"><h3>${f.f}</h3><div class="big">${f.e?pct(f.pr,f.e)+' %':'—'}</div><div class="muted" style="margin-bottom:8px">de présence</div>${barH(f.e?pct(f.pr,f.e):0)}<p class="muted" style="margin:10px 0 0">${f.promos} promotion${f.promos>1?'s':''} · ${f.count} étudiants<br>${hrs(f.m)} enseignées · ${f.cx} annulation${f.cx>1?'s':''}<br>${f.risk} étudiant${f.risk>1?'s':''} à suivre</p></div>`).join('');
+  $('dTrendCard').hidden=dKind==='day';$('dTrendT').textContent=dKind==='week'?'Taux de présence jour par jour':'Taux de présence semaine par semaine';
   $('dTrend').innerHTML=trendSVG(S.byW);
-  $('dPromo').innerHTML=`<thead><tr><th>Promotion</th><th>Filière</th><th>Étudiants</th><th>Séances suivies</th><th>Taux de présence</th><th></th><th>Heures</th><th>Annulées</th><th>À suivre</th></tr></thead><tbody>${S.byP.sort((a,b)=>FILS.indexOf(a.f)-FILS.indexOf(b.f)||a.p.localeCompare(b.p)).map(o=>`<tr><td><b>${esc(o.p)}</b></td><td>${o.f}</td><td>${o.count||'<span class="pill">liste manquante</span>'}</td><td>${o.n}</td><td><b>${o.e?pct(o.pr,o.e)+' %':'—'}</b></td><td style="width:18%">${o.e?barH(pct(o.pr,o.e)):''}</td><td>${hrs(o.m)}</td><td>${o.cx||''}</td><td>${o.risk||''}</td></tr>`).join('')}</tbody>`;
-  $('dMat').innerHTML=`<thead><tr><th>Matière</th><th>Promotions</th><th>Séances</th><th>Taux</th></tr></thead><tbody>${S.byM.slice(0,8).map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc([...x.promos].join(', '))}</td><td>${x.n}</td><td><b>${pct(x.p,x.e)} %</b></td></tr>`).join('')||'<tr><td colspan="4" class="muted">—</td></tr>'}</tbody>`;
-  $('dTeach').innerHTML=`<thead><tr><th>Enseignant</th><th>Promotions</th><th>Séances</th><th>Heures</th></tr></thead><tbody>${S.teachers.slice(0,10).map(x=>`<tr><td><b>${esc(x.nom)}</b></td><td>${esc([...x.promos].join(', '))}</td><td>${x.n}</td><td><b>${hrs(x.m)}</b></td></tr>`).join('')||'<tr><td colspan="4" class="muted">—</td></tr>'}</tbody>`;
+  $('dMatP').innerHTML=`<thead><tr><th>Promotion</th><th>Matière</th><th>Enseignant(s)</th><th>Séances</th><th>Présences</th><th>Taux</th><th></th></tr></thead><tbody>${S.byMP.map(x=>`<tr><td>${esc(x.promo)}</td><td><span class="sw" style="display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px;background:${colorOf(x.name)}"></span><b>${esc(x.name)}</b></td><td style="font-size:13px">${esc([...x.profs].slice(0,3).join(', '))}</td><td>${x.n}</td><td>${x.p} / ${x.e}</td><td><b>${pct(x.p,x.e)} %</b></td><td style="width:20%">${barH(pct(x.p,x.e))}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Aucune séance avec liste d’étudiants sur cette période.</td></tr>'}</tbody>`;
+  $('dTeach').innerHTML=`<thead><tr><th>Enseignant</th><th>Promotions</th><th>Séances prévues</th><th>Démarrées</th><th>À l’heure</th><th>Retard moyen</th><th>Heures prévues</th><th>Heures assurées</th><th>Présence étudiants</th></tr></thead><tbody>${S.teachers.map(x=>`<tr><td><b>${esc(x.nom)}</b></td><td style="font-size:13px">${esc([...x.promos].join(', '))}</td><td>${x.n}</td><td>${x.st} <span class="muted">(${pct(x.st,x.n)} %)</span></td><td>${x.op?`${x.ot} / ${x.op}`:'—'}</td><td>${x.op?Math.round(x.delay/x.op)+' min':'—'}</td><td>${hrs(x.m)}</td><td><b>${hrs(x.mOk)}</b></td><td>${pctTxt(x.p,x.e)}</td></tr>`).join('')||'<tr><td colspan="9" class="muted">—</td></tr>'}</tbody>`;
+  $('dPromo').innerHTML=`<thead><tr><th>Promotion</th><th>Filière</th><th>Étudiants</th><th>Séances suivies</th><th>Taux de présence</th><th></th><th>En retard</th><th>Heures</th><th>Annulées</th><th>À suivre</th></tr></thead><tbody>${S.byP.sort((a,b)=>FILS.indexOf(a.f)-FILS.indexOf(b.f)||a.p.localeCompare(b.p)).map(o=>`<tr><td><b>${esc(o.p)}</b></td><td>${o.f}</td><td>${o.count||'<span class="pill">liste manquante</span>'}</td><td>${o.n}</td><td><b>${pctTxt(o.pr,o.e)}</b></td><td style="width:16%">${o.e?barH(pct(o.pr,o.e)):''}</td><td>${pctTxt(o.late,o.pr)}</td><td>${hrs(o.m)}</td><td>${o.cx||''}</td><td>${o.risk||''}</td></tr>`).join('')}</tbody>`;
+  $('dDow').innerHTML=`<thead><tr><th>Jour</th><th>Séances</th><th>Taux</th><th></th></tr></thead><tbody>${S.dow.map(x=>`<tr><td><b>${JRS[x.d]}</b></td><td>${x.n}</td><td><b>${pctTxt(x.p,x.e)}</b></td><td style="width:40%">${barH(pct(x.p,x.e))}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">—</td></tr>'}</tbody>`;
+  $('dSlot').innerHTML=`<thead><tr><th>Créneau</th><th>Séances</th><th>Taux</th><th>En retard</th></tr></thead><tbody>${S.slot.map(x=>`<tr><td><b>${x.sl}</b></td><td>${x.n}</td><td><b>${pctTxt(x.p,x.e)}</b></td><td>${pctTxt(x.late,x.p)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">—</td></tr>'}</tbody>`;
+  $('dCheck').innerHTML=`<thead><tr><th>Date</th><th>Horaire</th><th>Promotion</th><th>Cours</th><th>Enseignant</th><th>Salle</th></tr></thead><tbody>${S.check.slice().sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut)).slice(0,40).map(x=>`<tr><td>${fmtD(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${esc(x.promotion)}</td><td>${esc(x.cours)}</td><td>${esc(x.enseignant)}</td><td>${esc(x.salle||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucune : toutes les séances ont démarré.</td></tr>'}</tbody>`;
 }
 $('dExport').onclick=()=>{if(!dData)return;const S=deanStats(),wb=XLSX.utils.book_new();
   const add=(n,h,rows)=>{const ws=XLSX.utils.aoa_to_sheet([h,...rows]);ws['!cols']=h.map(x=>({wch:Math.max(12,x.length+4)}));XLSX.utils.book_append_sheet(wb,ws,n);};
-  add('Filières',['Filière','Promotions','Étudiants','Séances suivies','Taux de présence (%)','Heures enseignées','Annulations','Étudiants à suivre'],S.byF.map(f=>[f.f,f.promos,f.count,f.n,f.e?pct(f.pr,f.e):'',+(f.m/60).toFixed(2),f.cx,f.risk]));
-  add('Promotions',['Promotion','Filière','Étudiants','Séances suivies','Taux de présence (%)','Heures enseignées','Annulations','Étudiants à suivre'],S.byP.map(o=>[o.p,o.f,o.count,o.n,o.e?pct(o.pr,o.e):'',+(o.m/60).toFixed(2),o.cx,o.risk]));
-  add('Semaines',['Semaine du','Présences','Attendus','Taux (%)'],S.byW.map(w=>[w.w,w.p,w.e,pct(w.p,w.e)]));
-  add('Enseignants',['Enseignant','Promotions','Séances','Heures'],S.teachers.map(x=>[x.nom,[...x.promos].join(', '),x.n,+(x.m/60).toFixed(2)]));
+  add('Matières par promotion',['Promotion','Matière','Enseignant(s)','Séances','Présences','Attendus','Taux (%)'],S.byMP.map(x=>[x.promo,x.name,[...x.profs].join(', '),x.n,x.p,x.e,pct(x.p,x.e)]));
+  add('Enseignants',['Enseignant','Promotions','Séances prévues','Séances démarrées','À l’heure','Code projeté','Retard moyen (min)','Heures prévues','Heures assurées','Présence étudiants (%)'],S.teachers.map(x=>[x.nom,[...x.promos].join(', '),x.n,x.st,x.ot,x.op,x.op?Math.round(x.delay/x.op):'',+(x.m/60).toFixed(2),+(x.mOk/60).toFixed(2),x.e?pct(x.p,x.e):'']));
+  add('Promotions',['Promotion','Filière','Étudiants','Séances suivies','Taux de présence (%)','En retard (%)','Heures enseignées','Annulations','Étudiants à suivre'],S.byP.map(o=>[o.p,o.f,o.count,o.n,o.e?pct(o.pr,o.e):'',o.pr?pct(o.late,o.pr):'',+(o.m/60).toFixed(2),o.cx,o.risk]));
+  add('Évolution',['Date','Présences','Attendus','Taux (%)'],S.byW.map(w=>[w.w,w.p,w.e,pct(w.p,w.e)]));
+  add('Séances',['Date','Début','Fin','Promotion','Cours','Enseignant','Salle','Démarrage (min après le début)','Pointages'],S.teaching.map(x=>[x.date,x.debut,x.fin,x.promotion,x.cours,x.enseignant,x.salle||'',x.opened??'',x.pointages]));
+  add('Séances à vérifier',['Date','Début','Fin','Promotion','Cours','Enseignant','Salle'],S.check.map(x=>[x.date,x.debut,x.fin,x.promotion,x.cours,x.enseignant,x.salle||'']));
   add('Étudiants à suivre',['Nom','Prénom','Email','Promotion','Séances','Absences','Taux d’absence (%)'],S.risk.map(x=>[x.nom,x.prenom,x.email,x.promotion,x.seances,x.absences,pct(x.absences,x.seances)]));
   XLSX.writeFile(wb,`Tableau de bord FMS ${dData.from} au ${dData.to}.xlsx`);};
 

@@ -12,21 +12,22 @@
 <body>
 <div class="logobar"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"></div>
 <div class="top"><div class="brand">UM6P · FMS · MON ESPACE ÉTUDIANT</div><h1 id="title">Mon espace</h1><div class="who" id="who"><small>Accès</small><b>Étudiant</b><span id="whoS"></span></div></div>
+<nav class="topnav"><a data-v="planning" href="#planning">Mon planning</a><a data-v="presences" href="#presences">Mes présences</a><a href="/code.html">Pointer ma présence</a></nav>
 <div class="wrap">
   <div class="card" id="msg"><p class="muted" style="margin:0">Chargement…</p></div>
   <div id="app" hidden>
-    <div class="card">
+    <div class="card" data-view="presences">
       <h2 style="margin-bottom:14px">Mes présences depuis la rentrée</h2>
       <div class="tiles" id="tiles"></div>
       <p class="muted" style="margin:12px 0 0">Calculé sur les cours publiés de votre promotion, déjà commencés et non annulés (stages et externats exclus). Une absence justifiée se règle avec la scolarité.</p>
     </div>
-    <div class="card" style="overflow-x:auto">
+    <div class="card" data-view="planning" style="overflow-x:auto">
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">Mon planning</h2>
         <div class="weeknav"><button class="ghost small" id="prev">‹ Semaine précédente</button><input type="date" id="week" style="width:auto"><button class="ghost small" id="next">Semaine suivante ›</button></div></div>
       <div id="out" style="margin-top:14px"></div>
     </div>
-    <div class="card"><h2>Par matière</h2><div style="overflow-x:auto"><table id="mat"></table></div></div>
-    <div class="card"><h2>Détail des cours</h2><div class="row" style="margin-bottom:10px"><button class="chip small ghost" data-f="all">Tous</button><button class="chip small ghost" data-f="abs">Absences seulement</button></div><div style="overflow-x:auto"><table id="hist"></table></div></div>
+    <div class="card" data-view="presences"><h2>Par matière</h2><div style="overflow-x:auto"><table id="mat"></table></div></div>
+    <div class="card" data-view="presences"><h2>Détail des cours</h2><div class="row" style="margin-bottom:10px"><button class="chip small ghost" data-f="all">Tous</button><button class="chip small ghost" data-f="abs">Absences seulement</button></div><div style="overflow-x:auto"><table id="hist"></table></div></div>
   </div>
 </div>
 <script src="/cal.js"></script>
@@ -36,7 +37,9 @@ const C=FMSCal,$=i=>document.getElementById(i),esc=C.esc;
 const q=new URLSearchParams(location.search);
 let e=q.get('e'),t=q.get('t');
 if(!e||!t){try{const u=new URL(localStorage.getItem('pt_me')||'',location.origin);e=u.searchParams.get('e');t=u.searchParams.get('t');}catch(x){}}
-let D=null,filter='all';
+let D=null,filter='all';const DEF='planning';
+function showView(){const v=(location.hash||'#'+DEF).slice(1);document.querySelectorAll('[data-view]').forEach(x=>{x.hidden=!x.dataset.view.split(' ').includes(v);});document.querySelectorAll('.topnav a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));}
+addEventListener('hashchange',()=>{showView();scrollTo(0,0);});showView();
 $('week').value=C.mondayOf(q.get('semaine')||C.today());
 const pct=(a,b)=>b?Math.round(a/b*100):0;
 async function load(){
