@@ -117,6 +117,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
       <button data-tab="refs">Salles et enseignants</button>
       <button data-tab="emails">Emails</button>
       <button data-tab="kpis">KPIs scolarité</button>
+      <button data-tab="projets">Projets et stages</button>
       <button data-tab="events">Événements</button>
       <button data-tab="links">Espaces étudiants et enseignants</button>
       <button data-tab="access" id="accessTab" hidden>Accès</button>
@@ -151,7 +152,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
       <p class="muted">Calculé sur les séances publiées, non annulées et déjà commencées (stages et externats exclus). Le taux de présence porte sur les promotions dont la liste d’étudiants est enregistrée. « En retard » : pointage plus de 5 minutes après le début. « À suivre » : plus de 20 % d’absences sur au moins 4 séances.</p>
     </section>
 
-    <div class="modal" id="dModal" hidden><div class="modalBox"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0" id="dmT"></h2><p class="muted" style="margin:4px 0 0" id="dmS"></p></div><div class="row"><button class="ghost small" id="dmX">Exporter (Excel)</button><button class="small" id="dmC">Fermer</button></div></div><div class="tiles" id="dmTiles" style="margin-top:14px"></div><div style="overflow-x:auto;margin-top:14px"><table id="dmTable"></table></div></div></div>
+    <div class="modal" id="dModal" hidden><div class="modalBox"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0" id="dmT"></h2><p class="muted" style="margin:4px 0 0" id="dmS"></p></div><div class="row"><button class="small" id="dmF" hidden>Fiche complète</button><button class="ghost small" id="dmX">Exporter (Excel)</button><button class="small" id="dmC">Fermer</button></div></div><div class="tiles" id="dmTiles" style="margin-top:14px"></div><div style="overflow-x:auto;margin-top:14px"><table id="dmTable"></table></div></div></div>
     <!-- ESPACES PERSONNELS : ÉTUDIANTS ET ENSEIGNANTS -->
     <section id="t-links" hidden>
       <div class="card">
@@ -266,6 +267,35 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
       </div>
     </section>
 
+    <!-- PROJETS MD / PHARMD / PHD ET STAGES -->
+    <section id="t-projets" hidden>
+      <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Fiches étudiants : projets de thèse et stages</h2><div class="row"><select id="pjPromo" style="width:auto"></select><input id="pjQ" placeholder="Rechercher un étudiant" style="width:220px"><button class="ghost small" id="pjX">Exporter (Excel)</button></div></div>
+        <p class="muted">Cliquez sur un étudiant pour ouvrir sa fiche : présences, projet MD, PharmD ou PhD et ses étapes, documents déposés, réunions avec l’encadrant, formations et stages.</p>
+        <div class="tiles" id="pjTiles" style="margin-bottom:14px"></div>
+        <div style="overflow-x:auto"><table id="pjT"></table></div></div>
+      <div class="card"><h2>Sujets de recherche proposés par les enseignants</h2><p class="muted" style="margin-top:-6px">Les enseignants publient leurs sujets depuis leur espace ; les étudiants candidatent depuis le leur ; l’enseignant accepte ou refuse.</p><div style="overflow-x:auto"><table id="sjT"></table></div></div>
+      <div class="card" id="stImpCard"><h2>Importer des stages</h2>
+        <p class="muted" style="margin-top:-6px">Fichier Excel ou copier-coller depuis Excel, une ligne par stage, avec ces colonnes : <b>Email</b>, <b>Service</b>, <b>Lieu</b>, <b>Début</b>, <b>Fin</b>, Horaires (ex. 08:30-12:30, facultatif), Tuteur, Email tuteur. Les stages s’ajoutent à la fiche et au planning de chaque étudiant.</p>
+        <input type="file" id="stFile" accept=".xlsx,.xls,.csv"><label for="stText">ou coller les lignes ici</label><textarea id="stText" rows="5" placeholder="Email	Service	Lieu	Début	Fin	Horaires	Tuteur	Email tuteur"></textarea>
+        <div class="row" style="margin-top:12px"><button class="ghost" id="stCheck">Vérifier</button><button id="stGo" disabled>Importer les stages</button><span class="muted" id="stMsg"></span></div><div id="stOut"></div></div>
+    </section>
+    <div class="modal" id="fModal" hidden><div class="modalBox">
+      <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0" id="fmT"></h2><p class="muted" style="margin:4px 0 0" id="fmS"></p></div><div class="row"><button class="small" id="fmSave">Enregistrer la fiche</button><button class="ghost small" id="fmC">Fermer</button></div></div>
+      <p class="err" id="fmErr"></p>
+      <div class="tiles" id="fmTiles" style="margin-top:10px"></div>
+      <h3>Projet de thèse</h3>
+      <div class="grid2"><div><label for="fpType">Type</label><select id="fpType"><option value="">Pas de projet</option><option>MD</option><option>PharmD</option><option>PhD</option></select></div>
+        <div><label for="fpDebut">Date de début</label><input type="date" id="fpDebut"></div></div>
+      <div id="fpBox"><label for="fpSujet">Sujet</label><input id="fpSujet">
+        <div class="grid2"><div><label for="fpEnc">Encadrant</label><input id="fpEnc" data-ac="teacher" data-mail="fpEncM" autocomplete="off" placeholder="Tapez le nom"></div><div><label for="fpEncM">Email de l’encadrant</label><input id="fpEncM" type="email"></div></div>
+        <div style="overflow-x:auto;margin-top:10px"><table id="fpSteps"></table></div><button class="ghost small" id="fpAdd" type="button" style="margin-top:8px">+ Ajouter une étape</button></div>
+      <h3>Documents déposés</h3><div id="fmDocs"></div><label class="btn small ghost" style="margin-top:8px;cursor:pointer" id="fmUpW">Ajouter un document<input type="file" hidden id="fmUp"></label>
+      <h3>Réunions d’encadrement et séances individuelles</h3><div id="fmRdv"></div>
+      <h3>Formations à suivre</h3><div style="overflow-x:auto"><table id="fmForm"></table></div><button class="ghost small" id="fmFAdd" type="button" style="margin-top:8px">+ Ajouter une formation</button>
+      <h3>Stages</h3><div style="overflow-x:auto"><table id="fmSt"></table></div><button class="ghost small" id="fmSAdd" type="button" style="margin-top:8px">+ Ajouter un stage</button>
+      <h3>Présences depuis la rentrée</h3><div style="overflow-x:auto;max-height:320px"><table id="fmPres"></table></div>
+    </div></div>
+
     <!-- PROMOTIONS -->
     <section id="t-promos" hidden>
       <div class="card">
@@ -351,6 +381,7 @@ button.chip small{font-size:11px;font-weight:600;opacity:.75;margin-left:4px}
           <div><label for="edFin">Fin</label><input type="time" id="edFin" step="300"></div>
         </div>
         <label for="edSalle">Salle</label><select id="edSalle"></select>
+        <label for="edMode">Mode</label><select id="edMode"><option value="">En salle : code de présence, sur le campus</option><option value="distance">À distance (Teams, Zoom) : un code au début et un code à la fin</option></select>
         <label for="edEns">Enseignant</label><input id="edEns" data-ac="teacher" autocomplete="off" placeholder="Tapez le nom : la liste s’affiche">
         <label for="edEmail">Email de l’enseignant</label><input id="edEmail" type="email" placeholder="se remplit tout seul si l’enseignant est connu">
         <label for="edColor">Couleur de la matière (s’applique à tous ses cours)</label><input id="edColor" type="color" style="width:90px;height:44px;padding:4px">
@@ -420,6 +451,7 @@ async function start(){
   $('weekDate').value=mondayOf(new URLSearchParams(location.search).get('semaine')||new Date().toISOString().slice(0,10));
   $('pWeek').value=$('weekDate').value;
   $('lPromo').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');
+  $('pjPromo').innerHTML=PROMOS.map(p=>`<option>${p}</option>`).join('');if(ME.readonly){$('stImpCard').hidden=true;}
   if(ME.readonly||ME.role==='scolarite')document.querySelector('.tabs button[data-tab=dean]').click();else loadWeek();
   if(!ME.readonly)refreshMailBadge();
 }
@@ -428,7 +460,7 @@ $('logout').onclick=()=>{try{sessionStorage.removeItem('pt_admin');localStorage.
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button[data-tab]');if(!b)return;
   document.querySelectorAll('.tabs button[data-tab]').forEach(x=>x.classList.toggle('on',x===b));
   $('editor').hidden=true;
-  ['dean','planning','presences','refs','emails','kpis','import','promos','events','links','access'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.tab);$('detail').hidden=true;
+  ['dean','planning','presences','refs','emails','kpis','projets','import','promos','events','links','access'].forEach(t=>$('t-'+t).hidden=t!==b.dataset.tab);$('detail').hidden=true;
   if(b.dataset.tab==='promos')loadPromos();if(b.dataset.tab==='events')loadEvents();if(b.dataset.tab==='planning')loadWeek();
   if(b.dataset.tab==='presences'){if($('promoFilter').value)$('pPromo').value=$('promoFilter').value;loadPresences();}
   if(b.dataset.tab==='emails'){if(!$('eWeek').value)$('eWeek').value=$('weekDate').value;loadEmails();}
@@ -436,7 +468,8 @@ document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button[dat
   if(b.dataset.tab==='refs')loadRefs(true);
   if(b.dataset.tab==='access')loadUsers();
   if(b.dataset.tab==='dean'&&!dData)dPreset('week');
-  if(b.dataset.tab==='links')loadLinks();};
+  if(b.dataset.tab==='links')loadLinks();
+  if(b.dataset.tab==='projets')loadProjets();};
 
 // ---------- PLANNING ----------
 let week=[],view='cal',pubInfo={},refs={rooms:[],teachers:[],colors:{}};
@@ -681,7 +714,7 @@ const TPL0={
  report:{subject:"Rapport de présence : {{promotion}} – {{cours}} – {{date}}",body:"Bonjour,\n\nVoici le rapport de présence de la séance suivante :\n\nCours : {{cours}}\nPromotion : {{promotion}}{{groupe}}\nDate : {{date}}, {{horaire}}\nSalle : {{salle}}\nEnseignant : {{enseignant}}\n\nInscrits : {{inscrits}}\nPrésents : {{presents}}\nAbsents : {{absents}}\nTaux de présence : {{taux}}\n\nÉtudiants absents :\n{{liste_absents}}\n\nArrivées en retard (plus de 15 min) :\n{{liste_retards}}\n\n{{signature}}"}};
 TPL0.changeDean={subject:"Changement de séance : {{cours}} ({{promotion}}) – {{date}}",body:"Bonjour,\n\nPour information, la séance ci-dessous a été modifiée et la promotion ainsi que l’enseignant ont été prévenus.\n\n{{changements}}\n\nSéance mise à jour :\nCours : {{cours}}\nPromotion : {{promotion}}{{groupe}}\nDate : {{date}}\nHoraire : {{horaire}}\nSalle : {{salle}}\nEnseignant : {{enseignant}}\n\n{{signature}}"};
 const TLBL={changeDean:'Changement de séance (doyen)',hours:'Heures enseignées (scolarité)',publish:'Planning publié',teacher:'Planning envoyé aux enseignants',change:'Changement de séance',absence:'Justificatif d’absence',report:'Rapport de présence (doyen et scolarité)'};
-const FLBL={cours:'Cours',groupe:'Groupe',date:'Date',salle:'Salle',enseignant:'Enseignant',emailEns:'Email enseignant',debut:'Début',fin:'Fin',statut:'Séance'};
+const FLBL={mode:'Mode',cours:'Cours',groupe:'Groupe',date:'Date',salle:'Salle',enseignant:'Enseignant',emailEns:'Email enseignant',debut:'Début',fin:'Fin',statut:'Séance'};
 let settings=null,eWeek=[],ePub={},eMonday='',rosterCache=null,ePrev=null;
 async function loadSettings(){if(settings)return settings;const r=await get('admin/settings');settings=r.ok?r.settings:{scolariteEmail:'',signature:SIGN0,templates:{}};
   $('sScol').value=settings.scolariteEmail||'';$('sDoyen').value=settings.doyenEmail||'';$('sSign').value=settings.signature||SIGN0;
@@ -721,7 +754,7 @@ async function buildMail(x){
   let to=[],bcc=[];
   if(x.type==='change'){
     const since=(c.mails||{}).change||'';const ch={};for(const h of (c.history||[]).filter(h=>h.at>since))for(const d of h.changes){ch[d.field]=ch[d.field]||{from:d.from};ch[d.field].to=d.to;}
-    v.changements=Object.entries(ch).filter(([k,d])=>d.from!==d.to).map(([k,d])=>`${FLBL[k]||k} : ${d.from||'—'} → ${d.to||'—'}`).join('\n');
+    v.changements=Object.entries(ch).filter(([k,d])=>d.from!==d.to).map(([k,d])=>k==='mode'?`Mode : ${d.from==='distance'?'à distance':'en salle'} → ${d.to==='distance'?'à distance':'en salle'}`:`${FLBL[k]||k} : ${d.from||'—'} → ${d.to||'—'}`).join('\n');
     const t=tpl('change'),td=tpl('changeDean'),ens=c.emailEns||(c.enseignant&&teacherByName(c.enseignant)?.email)||'',dz=($('sDoyen').value||settings.doyenEmail||'').split(/[,;\s]+/).filter(Boolean);
     return [{x,label:`Étudiants de ${c.promotion} (${st.length})`,to:[],bcc:st.map(s=>s.email),warn:st.length?'':'<p class="err">Aucune liste d’étudiants pour cette promotion.</p>',subject:fill(t.subject,v),body:fill(t.body,v)},
       {x,label:`Enseignant : ${c.enseignant||'à préciser'}`,to:ens?[ens]:[],bcc:[],warn:ens?'':'<p class="err">Email de l’enseignant inconnu : ajoutez-le dans « Salles et enseignants » ou dans la séance.</p>',subject:fill(t.subject,v),body:fill(t.body,v)},
@@ -889,6 +922,8 @@ function acShow(inp){acInp=inp;const q=normTxt(inp.value).split(' ').filter(Bool
   acBox.innerHTML=acList.map((t,i)=>`<div data-ai="${i}" class="${i?'':'on'}">${esc(t.nom)}<small>${esc(t.email||'')}</small></div>`).join('');acBox.hidden=false;}
 function acPick(i){const t=acList[i];if(!t||!acInp)return;acInp.value=t.nom;acBox.hidden=true;
   if(acInp.id==='edEns')$('edEmail').value=t.email||'';
+  if(acInp.dataset.mail&&$(acInp.dataset.mail))$(acInp.dataset.mail).value=t.email||'';
+  if(acInp.dataset.f==='encadrant'){const m=acInp.closest('tr')?.querySelector('[data-f=emailEnc]');if(m)m.value=t.email||'';}
   acInp.dispatchEvent(new Event('change',{bubbles:true}));}
 document.addEventListener('input',e=>{if(e.target.matches('[data-ac=teacher]'))acShow(e.target);});
 document.addEventListener('focusin',e=>{if(e.target.matches('[data-ac=teacher]')&&e.target.value.length>1)acShow(e.target);});
@@ -946,7 +981,7 @@ function openEditor(c,preset={}){
     :'<span class="badge">PUBLIÉ</span> Toute modification fera apparaître un email à préparer pour les étudiants et l’enseignant.';
   $('edPromo').value=v.promotion;$('edPromo').disabled=!!c;
   $('edCours').value=v.cours||'';$('edDate').value=v.date;$('edGroupe').value=v.groupe||'';$('edDebut').value=v.debut;$('edFin').value=v.fin;
-  $('edSalle').innerHTML=roomOpts(v.salle||'');$('edEns').value=v.enseignant||'';$('edEmail').value=v.emailEns||'';$('edColor').value=colorOf(v.cours||'');$('edColor').dataset.touched='';
+  $('edSalle').innerHTML=roomOpts(v.salle||'');$('edEns').value=v.enseignant||'';$('edEmail').value=v.emailEns||'';$('edMode').value=v.mode||'';$('edColor').value=colorOf(v.cours||'');$('edColor').dataset.touched='';
   $('edDel').hidden=!c;$('edDel').textContent=!c?'':c.status==='draft'?'Supprimer le brouillon':c.cancelled?'Rétablir la séance':'Annuler la séance';
   $('edDel').className=c&&c.cancelled?'ghost':'danger';
   $('edAtt').hidden=!c||c.status==='draft';
@@ -960,7 +995,7 @@ $('edCours').addEventListener('change',()=>{if(!$('edColor').dataset.touched)$('
 $('edEns').addEventListener('change',()=>{const t=teacherByName($('edEns').value);if(t?.email)$('edEmail').value=t.email;});
 $('edForm').onsubmit=async e=>{
   e.preventDefault();$('edErr').textContent='';$('edWarn').innerHTML='';
-  const body={cours:$('edCours').value.trim(),groupe:$('edGroupe').value.trim(),date:$('edDate').value,debut:$('edDebut').value,fin:$('edFin').value,salle:$('edSalle').value.trim(),enseignant:$('edEns').value.trim(),emailEns:$('edEmail').value.trim()};
+  const body={cours:$('edCours').value.trim(),groupe:$('edGroupe').value.trim(),date:$('edDate').value,debut:$('edDebut').value,fin:$('edFin').value,salle:$('edSalle').value.trim(),enseignant:$('edEns').value.trim(),emailEns:$('edEmail').value.trim(),mode:$('edMode').value};
   if(!body.cours)return $('edErr').textContent='Indiquez le nom du cours.';
   if(!body.date||!body.debut||!body.fin||body.debut>=body.fin)return $('edErr').textContent='Vérifiez la date et l’horaire (la fin doit suivre le début).';
   $('edSave').disabled=true;
@@ -1052,21 +1087,21 @@ function deanStats(){
   const sessions=dData.sessions.filter(keep),teaching=dData.teaching.filter(keep),students=dData.students.filter(keep),cancelled=(dData.cancelled||[]).filter(keep),promos=dData.promos.filter(x=>!pf||x.name===pf);
   const E=sessions.reduce((a,x)=>a+x.expected,0),P=sessions.reduce((a,x)=>a+x.present,0),L=sessions.reduce((a,x)=>a+(x.late||0),0);
   const minutes=teaching.reduce((a,x)=>a+x.minutes,0);
-  const started=teaching.filter(x=>x.opened!=null||x.pointages>0),onTime=teaching.filter(x=>x.opened!=null&&x.opened<=5),withOpen=teaching.filter(x=>x.opened!=null);
+  const started=teaching.filter(x=>x.opened!=null||x.pointages>0||x.rdv),onTime=teaching.filter(x=>x.opened!=null&&x.opened<=5),withOpen=teaching.filter(x=>x.opened!=null);
   const teachers={};teaching.forEach(x=>x.enseignant.split(/\s*\/\s*/).filter(Boolean).forEach(n=>{const k=teachKey(n),o=teachers[k]=teachers[k]||{nom:k,m:0,mOk:0,n:0,st:0,ot:0,op:0,delay:0,e:0,p:0,promos:new Set()};
-    o.n++;o.m+=x.minutes;o.promos.add(x.promotion);if(x.opened!=null||x.pointages>0){o.st++;o.mOk+=x.minutes;}if(x.opened!=null){o.op++;o.delay+=x.opened;if(x.opened<=5)o.ot++;}}));
+    o.n++;o.m+=x.minutes;o.promos.add(x.promotion);if(x.opened!=null||x.pointages>0||x.rdv){o.st++;o.mOk+=x.minutes;}if(x.opened!=null){o.op++;o.delay+=x.opened;if(x.opened<=5)o.ot++;}}));
   sessions.forEach(x=>(x.enseignant||'').split(/\s*\/\s*/).filter(Boolean).forEach(n=>{const o=teachers[teachKey(n)];if(o){o.e+=x.expected;o.p+=x.present;}}));
   const risk=students.filter(x=>x.seances>=4&&x.absences/x.seances>0.2);
   const byP={};const P0=p=>byP[p]=byP[p]||{p,f:FIL_OF(p),n:0,e:0,pr:0,late:0,m:0,cx:0,risk:0,count:(promos.find(x=>x.name===p)||{}).count||0};
   promos.forEach(x=>P0(x.name));sessions.forEach(x=>{const o=P0(x.promotion);o.n++;o.e+=x.expected;o.pr+=x.present;o.late+=x.late||0;});
-  teaching.forEach(x=>{P0(x.promotion).m+=x.minutes;});cancelled.forEach(x=>{P0(x.promotion).cx++;});risk.forEach(x=>{P0(x.promotion).risk++;});
+  teaching.forEach(x=>{if(!x.rdv)P0(x.promotion).m+=x.minutes;});cancelled.forEach(x=>{P0(x.promotion).cx++;});risk.forEach(x=>{P0(x.promotion).risk++;});
   const byF={};Object.values(byP).forEach(o=>{const f=byF[o.f]=byF[o.f]||{f:o.f,n:0,e:0,pr:0,m:0,cx:0,risk:0,count:0,promos:0};['n','e','pr','m','cx','risk','count'].forEach(k=>f[k]+=o[k]);f.promos++;});
   const bucket=x=>dKind==='week'||dKind==='day'?x.date:mondayOf(x.date);
   const byW={};sessions.forEach(x=>{const w=bucket(x),o=byW[w]=byW[w]||{w,e:0,p:0,byF:{}};o.e+=x.expected;o.p+=x.present;const f=o.byF[FIL_OF(x.promotion)]=o.byF[FIL_OF(x.promotion)]||{e:0,p:0};f.e+=x.expected;f.p+=x.present;});
   const byMP={};sessions.forEach(x=>{const k=x.promotion+'|'+matKey(x.cours),o=byMP[k]=byMP[k]||{promo:x.promotion,name:String(x.cours).split(/\s+[–-]\s+/)[0],n:0,e:0,p:0,profs:new Set()};o.n++;o.e+=x.expected;o.p+=x.present;if(x.enseignant)o.profs.add(x.enseignant);});
   const dow={},slot={};sessions.forEach(x=>{const d=(new Date(x.date+'T12:00:00').getDay()+6)%7,o=dow[d]=dow[d]||{d,n:0,e:0,p:0};o.n++;o.e+=x.expected;o.p+=x.present;
     const sl=toMin(x.debut)<13*60?'Matin (avant 13 h)':'Après-midi (13 h et après)',q=slot[sl]=slot[sl]||{sl,n:0,e:0,p:0,late:0};q.n++;q.e+=x.expected;q.p+=x.present;q.late+=x.late||0;});
-  const check=teaching.filter(x=>x.opened==null&&!x.pointages);
+  const check=teaching.filter(x=>x.opened==null&&!x.pointages&&!x.rdv);
   return {students,sessions,teaching,E,P,L,minutes,started,onTime,withOpen,teachers:Object.values(teachers).sort((a,b)=>b.m-a.m),risk,cancelled,promos,byP:Object.values(byP),byF:FILS.map(f=>byF[f]).filter(Boolean),byW:Object.values(byW).sort((a,b)=>a.w.localeCompare(b.w)),byMP:Object.values(byMP).filter(x=>x.e).sort((a,b)=>a.p/a.e-b.p/b.e),dow:Object.values(dow).sort((a,b)=>a.d-b.d),slot:Object.values(slot),check};}
 function trendSVG(pts){
   if(pts.length<2)return '<p class="muted">Il faut au moins deux points de mesure sur la période pour tracer l’évolution.</p>';
@@ -1105,8 +1140,87 @@ function renderDean(){
   $('dCheck').innerHTML=`<thead><tr><th>Date</th><th>Horaire</th><th>Promotion</th><th>Cours</th><th>Enseignant</th><th>Salle</th></tr></thead><tbody>${S.check.slice().sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut)).slice(0,40).map(x=>`<tr><td>${fmtD(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${esc(x.promotion)}</td><td>${esc(x.cours)}</td><td>${esc(x.enseignant)}</td><td>${esc(x.salle||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucune : toutes les séances ont démarré.</td></tr>'}</tbody>`;
 }
 $('dStuQ').oninput=()=>dData&&renderDean();
+// ---------- PROJETS ET STAGES : fiche étudiant ----------
+let PJ=null,FI=null;
+const ETL={a_faire:['à faire',''],soumis:['à valider','warn'],valide:['validée','ok'],a_revoir:['à revoir','warn']};
+const kbs=n=>n>1048576?(n/1048576).toFixed(1)+' Mo':Math.max(1,Math.round(n/1024))+' Ko';
+async function loadProjets(){
+  const r=await get(`admin/dossiers?promo=${encodeURIComponent($('pjPromo').value)}`);if(!r.ok){$('pjT').innerHTML=`<tr><td class="err">${esc(r.error)}</td></tr>`;return;}PJ=r;renderProjets();
+  const sj=await get('admin/sujets');if(sj.ok){const CS={attente:'en attente',acceptee:'acceptée',refusee:'refusée'};
+    $('sjT').innerHTML=`<thead><tr><th>Type</th><th>Sujet</th><th>Enseignant</th><th>Places</th><th>Candidatures</th><th>État</th></tr></thead><tbody>${sj.sujets.map(x=>`<tr><td>${x.type}</td><td><b>${esc(x.titre)}</b></td><td>${esc(x.teacherName)}</td><td>${x.pris} / ${x.places}</td><td style="font-size:13px">${x.candidatures.map(c=>`${esc(c.nom)} (${esc(c.promo)}) : ${CS[c.statut]||c.statut}`).join('<br>')||'—'}</td><td>${x.closed?'<span class="pill">fermé</span>':x.pris>=x.places?'<span class="pill ok">complet</span>':'<span class="pill ok">ouvert</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucun sujet proposé pour l’instant.</td></tr>'}</tbody>`;}
+}
+function renderProjets(){
+  const q=normTxt($('pjQ').value),R=PJ.rows.filter(x=>!q||normTxt(x.nom+' '+x.prenom+' '+x.email).includes(q));
+  const wp=PJ.rows.filter(x=>x.type),av=PJ.rows.reduce((a,x)=>a+x.aValider,0),st=PJ.rows.filter(x=>x.stageActuel).length;
+  $('pjTiles').innerHTML=`<div class="tile"><b>${PJ.rows.length}</b><span>étudiants</span></div><div class="tile"><b>${wp.length}</b><span>avec un projet de thèse</span></div><div class="tile ${av?'warn':''}"><b>${av}</b><span>étapes en attente de validation</span></div><div class="tile"><b>${st}</b><span>en stage aujourd’hui</span></div>`;
+  $('pjT').innerHTML=`<thead><tr><th>Étudiant</th><th>Projet</th><th>Encadrant</th><th>Avancement</th><th>Étape en cours</th><th>Documents</th><th>Formations</th><th>Stage en cours</th></tr></thead><tbody>${R.map(x=>`<tr data-fi="${esc(x.email)}" style="cursor:pointer"><td><b>${esc(x.nom)} ${esc(x.prenom)}</b><br><span class="muted" style="font-size:12px">${esc(x.email)}</span></td><td>${x.type?`<b>${x.type}</b> · ${esc(x.sujet||'')}`:'<span class="muted">—</span>'}</td><td>${esc(x.encadrant||'')}</td><td>${x.etapes?`${x.valides} / ${x.etapes}<div class="bar" style="margin-top:4px"><i style="width:${Math.round(x.valides/x.etapes*100)}%"></i></div>`:''}</td><td>${esc(x.enCours||'')}${x.aValider?` <span class="pill warn">${x.aValider} à valider</span>`:''}</td><td>${x.docs||''}</td><td>${x.formations?`${x.formationsFaites} / ${x.formations}`:''}</td><td>${esc(x.stageActuel||'')}</td></tr>`).join('')||'<tr><td colspan="8" class="muted">Aucun étudiant : enregistrez d’abord la liste de la promotion.</td></tr>'}</tbody>`;
+}
+$('pjPromo').onchange=loadProjets;$('pjQ').oninput=()=>PJ&&renderProjets();
+$('pjT').addEventListener('click',e=>{const r=e.target.closest('tr[data-fi]');if(r)openFiche(r.dataset.fi);});
+$('pjX').onclick=()=>{if(!PJ)return;xlsx('Projets et stages '+PJ.promo,['Nom','Prénom','Email','Projet','Sujet','Encadrant','Étapes validées','Étapes','Étape en cours','À valider','Documents','Formations suivies','Formations','Stage en cours'],PJ.rows.map(x=>[x.nom,x.prenom,x.email,x.type,x.sujet,x.encadrant,x.valides,x.etapes,x.enCours,x.aValider,x.docs,x.formationsFaites,x.formations,x.stageActuel]));};
+async function openFiche(email){
+  const r=await get(`admin/dossier?email=${encodeURIComponent(email)}`);if(!r.ok)return alert(r.error);FI=r;
+  const s0=r.student,d=r.dossier,p=d.projet;
+  $('fmT').textContent=`${s0.nom} ${s0.prenom}`;$('fmS').textContent=`${s0.promotion} · ${s0.email}`;$('fmErr').textContent='';
+  $('fpType').value=p?.type||'';$('fpDebut').value=p?.debut||'';$('fpSujet').value=p?.sujet||'';$('fpEnc').value=p?.encadrant||'';$('fpEncM').value=p?.emailEnc||'';
+  FI.steps0=(p?.etapes||[]).map(x=>({...x}));renderFiche();$('fModal').hidden=false;$('fmSave').hidden=!!ME.readonly;$('fmUpW').hidden=!!ME.readonly;
+  const yr=(()=>{const t=todayStr(),y=+t.slice(0,4),m=+t.slice(5,7);return `${m>=9?y:y-1}-09-01`;})();
+  const g=await get(`admin/student?email=${encodeURIComponent(email)}&from=${yr}&to=${todayStr()}`);
+  if(g.ok){const R=g.rows,pr=R.filter(x=>x.present).length;
+    $('fmTiles').innerHTML=[[R.length?Math.round(pr/R.length*100)+' %':'—','taux de présence'],[pr,'présent'],[R.length-pr,'absent',R.length-pr?'warn':''],[R.filter(x=>x.late).length,'en retard'],[p?`${p.etapes.filter(x=>x.etat==='valide').length} / ${p.etapes.length}`:'—','étapes du projet validées'],[(d.docs||[]).length,'documents']].map(([v,l,c])=>`<div class="tile ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
+    $('fmPres').innerHTML=`<tbody>${R.map(x=>`<tr><td>${fmtD(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${esc(x.cours)}</td><td>${esc(x.enseignant||'')}</td><td>${x.present?(x.late?'<span class="pill">présent, en retard</span>':'<span class="pill ok">présent</span>'):'<span class="pill warn">absent</span>'}</td></tr>`).join('')||'<tr><td class="muted">Aucune séance.</td></tr>'}</tbody>`;}
+}
+function renderFiche(){
+  const d=FI.dossier,ty=$('fpType').value,ro=ME.readonly?'disabled':'';
+  $('fpBox').hidden=!ty;
+  if(ty&&!FI.steps0.length)FI.steps0=(FI.steps[ty]||[]).map(n=>({nom:n,etat:'a_faire'}));
+  $('fpSteps').innerHTML=`<thead><tr><th>Étape</th><th>État</th><th>Commentaire</th><th>Mis à jour</th><th></th></tr></thead><tbody>${FI.steps0.map((x,i)=>`<tr><td><input class="cell" data-si="${i}" data-k="nom" value="${esc(x.nom)}" ${ro}></td><td><select data-si="${i}" data-k="etat" ${ro}>${Object.entries(ETL).map(([k,v])=>`<option value="${k}" ${x.etat===k?'selected':''}>${v[0]}</option>`).join('')}</select></td><td><input class="cell" data-si="${i}" data-k="commentaire" value="${esc(x.commentaire||'')}" ${ro}>${x.note?`<br><span class="muted" style="font-size:12px">Étudiant : ${esc(x.note)}</span>`:''}</td><td style="font-size:12px">${x.date?new Date(x.date).toLocaleDateString('fr-FR'):''}${x.par?'<br>'+esc(x.par):''}</td><td>${ro?'':`<button class="ghost small" data-sdel="${i}" type="button">✕</button>`}</td></tr>`).join('')}</tbody>`;
+  $('fmDocs').innerHTML=(d.docs||[]).length?`<table><tbody>${d.docs.slice().reverse().map(f=>`<tr><td><a href="#" data-fdoc="${f.id}">${esc(f.name)}</a></td><td>${esc(f.etape||'')}</td><td>${kbs(f.size)}</td><td>${new Date(f.at).toLocaleDateString('fr-FR')} · ${esc(f.by||'')}</td><td>${ro?'':`<button class="ghost small" data-fdel="${f.id}" type="button">Supprimer</button>`}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucun document.</p>';
+  $('fmRdv').innerHTML=FI.rdv.length?`<table><tbody>${FI.rdv.sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut)).map(r=>`<tr><td>${fmtD(r.date)} ${r.debut}–${r.fin}</td><td>${esc(r.teacherName)}</td><td>${r.type==='encadrement'?'Encadrement':'Cours individuel'} · ${esc(r.titre)}</td><td style="font-size:13px;white-space:pre-wrap">${r.crAt?(r.tenue===false?'Non tenue. ':'')+esc(r.compteRendu||''):'<span class="muted">pas de compte rendu</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucune séance.</p>';
+  $('fmForm').innerHTML=`<thead><tr><th>Formation</th><th>Lien</th><th>Échéance</th><th>Suivie</th><th></th></tr></thead><tbody>${(d.formations||[]).map((x,i)=>`<tr><td><input class="cell" data-fi2="${i}" data-k="titre" value="${esc(x.titre)}" ${ro}></td><td><input class="cell" data-fi2="${i}" data-k="lien" value="${esc(x.lien||'')}" placeholder="https://" ${ro}></td><td><input type="date" class="cell" data-fi2="${i}" data-k="echeance" value="${x.echeance||''}" ${ro}></td><td>${x.done?'<span class="pill ok">oui</span>':'non'}</td><td>${ro?'':`<button class="ghost small" data-fdel2="${i}" type="button">✕</button>`}</td></tr>`).join('')}</tbody>`;
+  $('fmSt').innerHTML=`<thead><tr><th>Service</th><th>Lieu</th><th>Début</th><th>Fin</th><th>Horaires</th><th>Tuteur</th><th>Email tuteur</th><th></th></tr></thead><tbody>${(d.stages||[]).map((x,i)=>`<tr><td><input class="cell" data-sti="${i}" data-f="service" value="${esc(x.service)}" ${ro}></td><td><input class="cell" data-sti="${i}" data-f="lieu" value="${esc(x.lieu)}" ${ro}></td><td><input type="date" class="cell" data-sti="${i}" data-f="debut" value="${x.debut}" ${ro}></td><td><input type="date" class="cell" data-sti="${i}" data-f="fin" value="${x.fin}" ${ro}></td><td style="white-space:nowrap"><input type="time" class="cell" data-sti="${i}" data-f="hDebut" value="${x.hDebut}" style="width:96px" ${ro}><input type="time" class="cell" data-sti="${i}" data-f="hFin" value="${x.hFin}" style="width:96px" ${ro}></td><td><input class="cell" data-sti="${i}" data-f="encadrant" data-ac="teacher" value="${esc(x.encadrant)}" ${ro}></td><td><input class="cell" data-sti="${i}" data-f="emailEnc" value="${esc(x.emailEnc)}" ${ro}></td><td>${ro?'':`<button class="ghost small" data-stdel="${i}" type="button">✕</button>`}</td></tr>`).join('')}</tbody>`;
+  ['fpAdd','fmFAdd','fmSAdd'].forEach(i=>$(i).hidden=!!ME.readonly);
+}
+function readFiche(){const d=FI.dossier;
+  document.querySelectorAll('#fpSteps [data-si]').forEach(i=>{FI.steps0[+i.dataset.si][i.dataset.k]=i.value;});
+  document.querySelectorAll('#fmForm [data-fi2]').forEach(i=>{d.formations[+i.dataset.fi2][i.dataset.k]=i.value;});
+  document.querySelectorAll('#fmSt [data-sti]').forEach(i=>{d.stages[+i.dataset.sti][i.dataset.f]=i.value;});}
+$('fpType').onchange=()=>{readFiche();if(FI.steps0.every(x=>x.etat==='a_faire'))FI.steps0=[];renderFiche();};
+$('fpAdd').onclick=()=>{readFiche();FI.steps0.push({nom:'Nouvelle étape',etat:'a_faire'});renderFiche();};
+$('fmFAdd').onclick=()=>{readFiche();FI.dossier.formations=[...(FI.dossier.formations||[]),{titre:'',lien:'',echeance:''}];renderFiche();};
+$('fmSAdd').onclick=()=>{readFiche();FI.dossier.stages=[...(FI.dossier.stages||[]),{service:'',lieu:'',debut:todayStr(),fin:todayStr(),hDebut:'08:30',hFin:'12:30',encadrant:'',emailEnc:''}];renderFiche();};
+$('fModal').addEventListener('click',async e=>{
+  if(e.target.id==='fModal'||e.target.id==='fmC'){$('fModal').hidden=true;return;}
+  const sd=e.target.closest('[data-sdel]');if(sd){readFiche();FI.steps0.splice(+sd.dataset.sdel,1);renderFiche();return;}
+  const fd=e.target.closest('[data-fdel2]');if(fd){readFiche();FI.dossier.formations.splice(+fd.dataset.fdel2,1);renderFiche();return;}
+  const sx=e.target.closest('[data-stdel]');if(sx){readFiche();FI.dossier.stages.splice(+sx.dataset.stdel,1);renderFiche();return;}
+  const dl=e.target.closest('[data-fdoc]');if(dl){e.preventDefault();const r=await get(`admin/doc?email=${encodeURIComponent(FI.student.email)}&id=${dl.dataset.fdoc}`);if(!r.ok)return alert(r.error);const f=r.file,b=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0)),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:f.type}));a.download=f.name;a.click();return;}
+  const dx=e.target.closest('[data-fdel]');if(dx){if(!confirm('Supprimer ce document ?'))return;const r=await post('admin/dossier',{email:FI.student.email,removeDoc:dx.dataset.fdel});if(!r.ok)return alert(r.error);FI.dossier.docs=r.dossier.docs;renderFiche();return;}
+});
+$('fmUp').onchange=async()=>{const file=$('fmUp').files[0];if(!file)return;if(file.size>4*1048576)return $('fmErr').textContent='Fichier trop lourd : 4 Mo maximum.';
+  const data=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.readAsDataURL(file);});
+  const r=await post('admin/doc-upload',{email:FI.student.email,name:file.name,type:file.type,data});$('fmUp').value='';if(!r.ok)return $('fmErr').textContent=r.error;FI.dossier.docs=r.dossier.docs;renderFiche();};
+$('fmSave').onclick=async()=>{readFiche();$('fmErr').textContent='';const ty=$('fpType').value,d=FI.dossier;
+  const projet=ty?{type:ty,sujet:$('fpSujet').value.trim(),encadrant:$('fpEnc').value.trim(),emailEnc:$('fpEncM').value.trim(),debut:$('fpDebut').value,etapes:FI.steps0.filter(x=>x.nom.trim())}:null;
+  const bad=d.stages.find(x=>!x.service||!x.debut||!x.fin||x.debut>x.fin);if(bad)return $('fmErr').textContent='Stage incomplet : service, début et fin (la fin après le début).';
+  $('fmSave').disabled=true;const r=await post('admin/dossier',{email:FI.student.email,projet,stages:d.stages,formations:d.formations.filter(x=>x.titre)});$('fmSave').disabled=false;
+  if(!r.ok)return $('fmErr').textContent=r.error;FI.dossier=r.dossier;FI.steps0=(r.dossier.projet?.etapes||[]).map(x=>({...x}));renderFiche();$('fmErr').innerHTML='<span class="ok">Fiche enregistrée ✓</span>';if(PJ)loadProjets();};
+// import des stages
+let stRows=[];
+const xd=v=>{if(v==null||v==='')return '';if(typeof v==='number'){const d=new Date(Math.round((v-25569)*86400000));return d.toISOString().slice(0,10);}const s=String(v).trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);if(m)return `${m[3].length===2?'20'+m[3]:m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return s;};
+function stParse(grid){const H=(grid[0]||[]).map(h=>normTxt(h));const has=H.some(h=>/mail/.test(h));const col=re=>H.findIndex(h=>re.test(h));
+  const ix=has?{email:col(/^e-?mail$|^mail|email etudiant|^email$/),service:col(/service/),lieu:col(/lieu|hopital|site/),debut:col(/debut|du$/),fin:col(/^fin|au$/),hor:col(/horaire/),enc:col(/tuteur|encadrant|maitre/),emailEnc:col(/mail.*(tuteur|encadrant)|(tuteur|encadrant).*mail/)}:{email:0,service:1,lieu:2,debut:3,fin:4,hor:5,enc:6,emailEnc:7};
+  if(has&&ix.email===ix.emailEnc)ix.email=H.findIndex((h,i)=>/mail/.test(h)&&i!==ix.emailEnc);
+  return grid.slice(has?1:0).filter(r=>r.some(c=>String(c??'').trim())).map(r=>{const g=i=>i>=0?r[i]:'';const hh=String(g(ix.hor)||'').match(/(\d{1,2})[:h](\d{2})\D+(\d{1,2})[:h](\d{2})/);
+    return {email:String(g(ix.email)||'').trim().toLowerCase(),service:String(g(ix.service)||'').trim(),lieu:String(g(ix.lieu)||'').trim(),debut:xd(g(ix.debut)),fin:xd(g(ix.fin)),hDebut:hh?`${hh[1].padStart(2,'0')}:${hh[2]}`:'',hFin:hh?`${hh[3].padStart(2,'0')}:${hh[4]}`:'',encadrant:String(g(ix.enc)||'').trim(),emailEnc:String(g(ix.emailEnc)||'').trim().toLowerCase()};});}
+$('stFile').onchange=async()=>{const f=$('stFile').files[0];if(!f)return;const wb=XLSX.read(await f.arrayBuffer());const grid=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true});stRows=stParse(grid);$('stText').value='';$('stCheck').click();};
+$('stCheck').onclick=async()=>{if($('stText').value.trim())stRows=stParse($('stText').value.trim().split(/\r?\n/).map(l=>l.split(/\t|;/)));
+  if(!stRows.length)return $('stMsg').textContent='Aucune ligne à importer.';const r=await post('admin/stages-import',{rows:stRows,dryRun:true});if(!r.ok)return $('stMsg').textContent=r.error;
+  $('stMsg').textContent=`${r.count} stage(s) prêts pour ${r.students} étudiant(s)${r.errors.length?`, ${r.errors.length} ligne(s) à corriger`:''}.`;$('stGo').disabled=!r.count;
+  $('stOut').innerHTML=(r.errors.length?`<p class="err">${r.errors.slice(0,20).map(esc).join('<br>')}</p>`:'')+`<div style="overflow-x:auto;max-height:260px"><table><tbody>${stRows.slice(0,50).map(x=>`<tr><td>${esc(x.email)}</td><td>${esc(x.service)}</td><td>${esc(x.lieu)}</td><td>${esc(x.debut)}</td><td>${esc(x.fin)}</td><td>${x.hDebut||''}${x.hFin?'–'+x.hFin:''}</td><td>${esc(x.encadrant)}</td></tr>`).join('')}</tbody></table></div>`;};
+$('stGo').onclick=async()=>{$('stGo').disabled=true;const r=await post('admin/stages-import',{rows:stRows});if(!r.ok)return $('stMsg').textContent=r.error;$('stMsg').innerHTML=`<span class="ok">${r.count} stage(s) importé(s) ✓</span>`;stRows=[];$('stText').value='';$('stFile').value='';loadProjets();};
 let dmRows=null,dmName='';
-function openModal(title,sub,tiles,head,rows,xl){$('dmT').textContent=title;$('dmS').textContent=sub;$('dmTiles').innerHTML=tiles.map(([v,l,c])=>`<div class="tile ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
+function openModal(title,sub,tiles,head,rows,xl,fiche){$('dmF').hidden=!fiche;$('dmF').dataset.em=fiche||'';$('dmT').textContent=title;$('dmS').textContent=sub;$('dmTiles').innerHTML=tiles.map(([v,l,c])=>`<div class="tile ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('');
   $('dmTable').innerHTML=`<thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${head.length}" class="muted">Aucune séance sur cette période.</td></tr>`}</tbody>`;dmRows=xl;dmName=title;$('dModal').hidden=false;}
 $('dmC').onclick=()=>{$('dModal').hidden=true;};$('dModal').addEventListener('click',e=>{if(e.target.id==='dModal')$('dModal').hidden=true;});
 $('dmX').onclick=()=>{if(dmRows)xlsx(`${dmName} ${dData.from} au ${dData.to}`,dmRows[0],dmRows.slice(1));};
@@ -1125,7 +1239,8 @@ $('dStu').addEventListener('click',async e=>{const r=e.target.closest('tr[data-s
   openModal(`${s0.nom} ${s0.prenom}`,`${s0.promotion} · ${s0.email} · du ${fmtD(dData.from)} au ${fmtD(dData.to)}`,[[pctTxt(p,R.length),'taux de présence'],[R.length,'séances'],[p,'présent'],[R.length-p,'absent',R.length-p?'warn':''],[R.filter(x=>x.late).length,'en retard']],
     ['Date','Horaire','Cours','Enseignant','Salle','Statut'],
     R.map(x=>`<tr><td>${fmtD(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${esc(x.cours)}</td><td>${esc(x.enseignant||'')}</td><td>${esc(x.salle||'')}</td><td>${x.present?(x.late?'<span class="pill">présent, en retard</span>':'<span class="pill ok">présent</span>'):'<span class="pill warn">absent</span>'}</td></tr>`),
-    [['Date','Début','Fin','Cours','Enseignant','Salle','Statut'],...R.map(x=>[x.date,x.debut,x.fin,x.cours,x.enseignant||'',x.salle||'',x.present?(x.late?'Présent (retard)':'Présent'):'Absent'])]);});
+    [['Date','Début','Fin','Cours','Enseignant','Salle','Statut'],...R.map(x=>[x.date,x.debut,x.fin,x.cours,x.enseignant||'',x.salle||'',x.present?(x.late?'Présent (retard)':'Présent'):'Absent'])],s0.email);});
+$('dmF').onclick=()=>{$('dModal').hidden=true;openFiche($('dmF').dataset.em);};
 $('dExport').onclick=()=>{if(!dData)return;const S=deanStats(),wb=XLSX.utils.book_new();
   const add=(n,h,rows)=>{const ws=XLSX.utils.aoa_to_sheet([h,...rows]);ws['!cols']=h.map(x=>({wch:Math.max(12,x.length+4)}));XLSX.utils.book_append_sheet(wb,ws,n);};
   add('Matières par promotion',['Promotion','Matière','Enseignant(s)','Séances','Présences','Attendus','Taux (%)'],S.byMP.map(x=>[x.promo,x.name,[...x.profs].join(', '),x.n,x.p,x.e,pct(x.p,x.e)]));

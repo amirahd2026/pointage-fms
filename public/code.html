@@ -37,7 +37,7 @@
     <p class="ok" id="ok" hidden></p>
     <a class="btn ghost" id="myLink" href="/etudiant.html" hidden style="margin-top:14px;width:100%">Voir mon planning et mes présences</a>
     <div class="queue" id="queue"></div>
-    <p class="muted" style="margin:14px 0 0;font-size:13px">Le code change chaque minute et n’est accepté que de 10 minutes avant le début du cours jusqu’à 15 minutes après. Seule votre distance au campus UM6P de Benguerir est enregistrée.</p>
+    <p class="muted" style="margin:14px 0 0;font-size:13px">Le code change chaque minute et n’est accepté que de 10 minutes avant le début du cours jusqu’à 15 minutes après. Cours à distance : tapez aussi le code de fin de cours. Seule votre distance au campus UM6P de Benguerir est enregistrée (aucune localisation pour un cours à distance).</p>
   </div>
 </div>
 <script>
@@ -58,7 +58,7 @@ let pos=null;
 function locate(){return new Promise((res,rej)=>{if(!navigator.geolocation)return rej(new Error('Votre navigateur ne permet pas la localisation.'));
   navigator.geolocation.getCurrentPosition(p=>res(p.coords),e=>rej(new Error(e.code===1?'Autorisez la localisation dans les réglages du navigateur, puis réessayez.':'Position introuvable : réessayez à l’extérieur ou près d’une fenêtre.')),{enableHighAccuracy:true,timeout:25000,maximumAge:30000});});}
 async function checkLoc(){try{const c=await locate();pos={c,t:Date.now()};const d=dist(c.latitude,c.longitude,CAMPUS.lat,CAMPUS.lng),onC=d-Math.min(c.accuracy||0,300)<=CAMPUS.radius;
-  $('locBox').className='fact '+(onC?'ok':'ko');$('locTxt').textContent=onC?'Vous êtes sur le campus UM6P de Benguerir ✓':`Hors du campus (à environ ${d<10000?Math.round(d/100)/10:Math.round(d/1000)} km). Le pointage ne sera pas accepté.`;return c;}
+  $('locBox').className='fact '+(onC?'ok':'ko');$('locTxt').textContent=onC?'Vous êtes sur le campus UM6P de Benguerir ✓':`Hors du campus (à environ ${d<10000?Math.round(d/100)/10:Math.round(d/1000)} km). Accepté seulement pour un cours à distance.`;return c;}
   catch(x){$('locBox').className='fact ko';$('locTxt').textContent=x.message;return null;}}
 checkLoc();
 async function send(item){
@@ -67,7 +67,11 @@ async function send(item){
 }
 function done(r,offlineSent){
   $('f').hidden=true;$('ok').hidden=false;
-  $('ok').innerHTML=`<b style="font-size:20px">Votre présence a bien été marquée, bon cours !</b><br><span style="font-weight:400">${r.name} · ${r.cours} (${r.promo}, ${r.debut})${r.already?' · déjà enregistrée':''}</span>`;
+  const first=r.distance&&r.phase==='debut';
+  $('ok').innerHTML=first?`<b style="font-size:20px">Début du cours enregistré, bon cours !</b><br><span style="font-weight:400">${r.name} · ${r.cours} (${r.promo}, ${r.debut}–${r.fin})${r.already?' · déjà enregistré':''}<br><b>Cours à distance :</b> à la fin du cours (vers ${r.fin}), revenez sur cette page et tapez le code de fin affiché par l’enseignant. Sans lui, votre présence n’est pas validée.</span>`
+    :r.distance?`<b style="font-size:20px">Votre présence a bien été marquée. Merci !</b><br><span style="font-weight:400">${r.name} · ${r.cours} (${r.promo}) · début et fin du cours enregistrés${r.already?' · déjà enregistrée':''}</span>`
+    :`<b style="font-size:20px">Votre présence a bien été marquée, bon cours !</b><br><span style="font-weight:400">${r.name} · ${r.cours} (${r.promo}, ${r.debut})${r.already?' · déjà enregistrée':''}</span>`;
+  if(first){const b=document.createElement('button');b.className='ghost';b.style.marginTop='12px';b.textContent='Taper le code de fin de cours';b.onclick=()=>{$('ok').hidden=true;$('f').hidden=false;$('code').value='';$('go').disabled=false;$('go').textContent='Je suis présent(e)';$('code').focus();};$('ok').appendChild(document.createElement('br'));$('ok').appendChild(b);}
   if(r.portal){const u=`/etudiant.html?e=${encodeURIComponent(r.portal.e)}&t=${r.portal.t}`;ls.set('pt_me_url',u);try{localStorage.setItem('pt_me',u);}catch(e){}$('myLink').href=u;$('myLink').hidden=false;}
 }
 function showQueue(msg){const L=ls.get(Q,[]);$('queue').innerHTML=(msg?`<p class="ok">${msg}</p>`:'')+(L.length?`<div class="fact wait"><span>⏳</span><div><b>En attente de réseau</b><span>${L.map(x=>`Code ${x.code}, saisi ${fmt(x.at)}`).join('<br>')}</span></div></div>`:'');}
@@ -87,8 +91,8 @@ $('f').addEventListener('submit',async e=>{
   ls.set('pt_who',{name,email});
   $('go').disabled=true;$('go').textContent='Vérification…';
   const c=pos&&Date.now()-pos.t<120000?pos.c:await checkLoc();
-  if(!c){$('err').textContent='Position introuvable : autorisez la localisation, puis réessayez.';$('go').disabled=false;$('go').textContent='Je suis présent(e)';return;}
-  const item={code,name,email,lat:c.latitude,lng:c.longitude,acc:c.accuracy,device,at:Date.now()};
+  // sans localisation, le code reste accepté pour un cours à distance (le serveur décide)
+  const item={code,name,email,device,at:Date.now(),...(c?{lat:c.latitude,lng:c.longitude,acc:c.accuracy}:{})};
   const keepOffline=()=>{const L=ls.get(Q,[]);L.push({...item,offline:true});ls.set(Q,L);
     $('f').hidden=true;$('ok').hidden=false;$('ok').innerHTML=`<b style="font-size:20px">Votre présence a bien été marquée, bon cours !</b><br><span style="font-weight:400">Pas de réseau : elle est gardée sur ce téléphone (code ${code}, ${fmt(item.at)}) et sera envoyée automatiquement dès que vous aurez du réseau. Rouvrez simplement cette page à ce moment-là.</span>`;showQueue('');};
   if(!navigator.onLine)return keepOffline();

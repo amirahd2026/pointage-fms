@@ -13,8 +13,9 @@ const normTxt=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCa
 const matName=c=>String(c).split(/\s+[–-]\s+/)[0];
 const matKey=c=>normTxt(matName(c));
 let colors={};
+const room=c=>c.mode==='distance'?'À distance'+(c.salle?' · '+c.salle:''):c.salle||'à préciser';
 function colorOf(c){const k=matKey(c);if(colors[k])return colors[k];let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return PAL[h%PAL.length];}
-const lines=(c,o)=>(o.promo?`<span class="ln"><i>Promo</i>${esc(c.promotion)}</span>`:'')+(o.prof!==false?`<span class="ln"><i>Prof</i>${esc(c.enseignant||'à préciser')}</span>`:'')+`<span class="ln"><i>Salle</i>${esc(c.salle||'à préciser')}</span>`;
+const lines=(c,o)=>(o.promo&&!c.kind?`<span class="ln"><i>Promo</i>${esc(c.promotion)}</span>`:'')+(o.prof!==false||c.kind?`<span class="ln"><i>${c.kind==='stage'?'Tuteur':c.kind==='rdv'&&o.prof===false?'Avec':'Prof'}</i>${esc(c.enseignant||'à préciser')}</span>`:'')+`<span class="ln"><i>${c.kind==='stage'?'Lieu':'Salle'}</i>${esc(room(c))}</span>`;
 function agenda(list,monday,o={}){
   const nd=list.some(c=>new Date(c.date+'T12:00:00').getDay()===6)?6:5;
   let s=8*60,e=18*60;list.forEach(c=>{s=Math.min(s,toMin(c.debut));e=Math.max(e,toMin(c.fin));});
@@ -38,7 +39,7 @@ function legend(list){const seen=new Map();list.forEach(c=>{const k=matKey(c.cou
 function dayList(list,o={}){
   let h='',cur='';
   for(const c of list){if(c.date!==cur){cur=c.date;const d=new Date(c.date+'T12:00:00');h+=`<div class="day">${JOURS[(d.getDay()+6)%7]} ${fmtD(c.date)}</div>`;}
-    h+=`<div class="item ${c.cancelled?'cx':''}" style="border-left-color:${colorOf(c.cours)}"><span class="muted">${c.debut}–${c.fin}${c.groupe?' · '+esc(c.groupe):''}</span>${c.cancelled?'<span class="tag">ANNULÉ</span>':''}<br><b style="color:${colorOf(c.cours)};font-size:16px">${esc(c.cours)}</b>${o.promo?`<br><span><b class="k">Promo</b> ${esc(c.promotion)}</span>`:''}${o.prof!==false?`<br><span><b class="k">Prof</b> ${esc(c.enseignant||'à préciser')}</span>`:''}<br><span><b class="k">Salle</b> ${esc(c.salle||'à préciser')}</span></div>`;}
+    h+=`<div class="item ${c.cancelled?'cx':''}" style="border-left-color:${colorOf(c.cours)}"><span class="muted">${c.debut}–${c.fin}${c.groupe?' · '+esc(c.groupe):''}</span>${c.cancelled?'<span class="tag">ANNULÉ</span>':''}<br><b style="color:${colorOf(c.cours)};font-size:16px">${esc(c.cours)}</b>${o.promo&&!c.kind?`<br><span><b class="k">Promo</b> ${esc(c.promotion)}</span>`:''}${o.prof!==false||c.kind?`<br><span><b class="k">${c.kind==='stage'?'Tuteur':c.kind==='rdv'&&o.prof===false?'Avec':'Prof'}</b> ${esc(c.enseignant||'à préciser')}</span>`:''}<br><span><b class="k">${c.kind==='stage'?'Lieu':'Salle'}</b> ${esc(room(c))}</span></div>`;}
   return h;
 }
 const CSS=`.cal{display:grid;min-width:860px}

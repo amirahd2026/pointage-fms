@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Convention d’encadrement – FMS UM6P</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<style>
+body{background:#eef2ef}
+.paper{max-width:820px;margin:24px auto;background:#fff;padding:48px 56px;border-radius:6px;box-shadow:0 6px 30px rgba(0,0,0,.08);font-size:14.5px;line-height:1.6;color:#1d2a25}
+.paper h1{font-size:22px;text-align:center;color:var(--main);margin:22px 0 4px}
+.paper .sub{text-align:center;color:var(--muted);margin:0 0 24px}
+.paper h2{font-size:15px;color:var(--main);margin:22px 0 6px;text-transform:uppercase;letter-spacing:.6px}
+.paper table{width:100%;border-collapse:collapse;margin:6px 0}
+.paper td{border:1px solid #cfd8d3;padding:7px 10px;vertical-align:top}
+.paper td:first-child{width:32%;color:#4a5a55;font-weight:600;background:#f6faf7}
+.paper ul{margin:4px 0;padding-left:20px}
+.sig{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:26px}
+.sig div{border:1px solid #cfd8d3;border-radius:6px;padding:10px;min-height:120px;font-size:13px}
+.sig b{display:block;color:var(--main)}
+.bar{max-width:820px;margin:16px auto 0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.logo{text-align:center}.logo img{height:64px}
+@media print{body{background:#fff}.bar{display:none}.paper{box-shadow:none;margin:0;max-width:none;padding:10mm 12mm;border-radius:0}@page{size:A4;margin:12mm}}
+</style>
+</head>
+<body>
+<div class="bar"><button onclick="print()">Imprimer ou enregistrer en PDF</button><span class="muted" id="hint">Imprimez la convention, faites-la signer par l’étudiant et l’encadrant, scannez-la, puis déposez-la dans l’espace étudiant, à l’étape « Convention d’encadrement signée ».</span></div>
+<div class="paper" id="doc"><p class="muted">Chargement…</p></div>
+<script>
+{
+const $=i=>document.getElementById(i),q=new URLSearchParams(location.search);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fd=d=>d?new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):'';
+const TYP={MD:'Thèse de doctorat en médecine (MD)',PharmD:'Thèse de doctorat en pharmacie (PharmD)',PhD:'Doctorat (PhD)'};
+fetch('/api/public/convention?'+q.toString(),{cache:'no-store'}).then(r=>r.json()).then(r=>{
+  if(!r.ok){$('doc').innerHTML=`<p class="err">${esc(r.error)}</p>`;return;}
+  const s=r.student,p=r.projet,today=new Date().toISOString().slice(0,10);
+  document.title=`Convention d’encadrement – ${s.nom} ${s.prenom}`;
+  $('doc').innerHTML=`<div class="logo"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"></div>
+  <h1>Convention d’encadrement de thèse</h1><p class="sub">${esc(TYP[p.type]||p.type)} · Faculté des Sciences Médicales, UM6P</p>
+  <h2>1. Les parties</h2>
+  <table><tr><td>Étudiant(e)</td><td><b>${esc(s.nom)} ${esc(s.prenom)}</b><br>${esc(s.promo)} · ${esc(s.email)}</td></tr>
+  <tr><td>Encadrant(e)</td><td><b>${esc(p.encadrant)}</b><br>${esc(p.emailEnc)}</td></tr>
+  <tr><td>Établissement</td><td>Faculté des Sciences Médicales (FMS), Université Mohammed VI Polytechnique, Benguerir</td></tr></table>
+  <h2>2. Le projet</h2>
+  <table><tr><td>Type</td><td>${esc(TYP[p.type]||p.type)}</td></tr>
+  <tr><td>Sujet</td><td><b>${esc(p.sujet)}</b>${r.sujet?.description?`<br><span style="white-space:pre-wrap">${esc(r.sujet.description)}</span>`:''}</td></tr>
+  <tr><td>Date de début</td><td>${fd(p.debut)||'……………………'}</td></tr></table>
+  <h2>3. Engagements de l’étudiant(e)</h2>
+  <ul><li>Mener le projet avec rigueur et dans le respect de l’éthique et de l’intégrité scientifique.</li>
+  <li>Soumettre le protocole au comité d’éthique avant toute collecte de données sur des patients ou des participants.</li>
+  <li>Assister aux réunions d’encadrement et préparer chaque réunion.</li>
+  <li>Déposer sur la plateforme les documents de chaque étape (protocole, avis éthique, manuscrit…).</li>
+  <li>Respecter la confidentialité des données et les règles de la faculté en matière de publication.</li></ul>
+  <h2>4. Engagements de l’encadrant(e)</h2>
+  <ul><li>Guider l’étudiant(e) sur la méthode, la rédaction et le calendrier du projet.</li>
+  <li>Tenir des réunions d’encadrement régulières et en consigner le compte rendu sur la plateforme.</li>
+  <li>Relire les documents déposés et valider ou commenter chaque étape dans un délai raisonnable.</li>
+  <li>Signaler au comité toute difficulté sérieuse dans le déroulement du projet.</li></ul>
+  <h2>5. Suivi</h2>
+  <p>L’avancement est suivi sur la plateforme de la FMS : étapes validées par l’encadrant(e), documents déposés et comptes rendus de réunion. Le comité MD, PharmD et PhD et la scolarité y ont accès.</p>
+  <h2>6. Propriété intellectuelle et publications</h2>
+  <p>Les résultats, données et publications issus du projet relèvent du règlement de l’UM6P en vigueur. Toute publication mentionne l’affiliation FMS UM6P et associe l’étudiant(e) et l’encadrant(e) selon leur contribution.</p>
+  <p style="margin-top:22px">Fait à Benguerir, le ${fd(today)}.</p>
+  <div class="sig"><div><b>L’étudiant(e)</b>${esc(s.prenom)} ${esc(s.nom)}<br><span class="muted">Signature</span></div><div><b>L’encadrant(e)</b>${esc(p.encadrant)}<br><span class="muted">Signature</span></div><div><b>Le comité MD, PharmD et PhD</b><br><span class="muted">Nom, signature et cachet</span></div></div>`;
+}).catch(()=>{$('doc').innerHTML='<p class="err">Erreur réseau.</p>';});
+}
+</script>
+</body>
+</html>
