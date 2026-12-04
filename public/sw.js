@@ -1,5 +1,5 @@
 // Permet d'ouvrir la page de pointage sans réseau (si elle a déjà été ouverte une fois)
-const C='fms-pointage-v1',FILES=['/code.html','/style.css','/logo-fms.png','/etudiant.html','/cal.js'];
+const C='fms-pointage-v2',FILES=['/code.html','/projeter.html','/style.css','/logo-fms.png','/etudiant.html','/cal.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{

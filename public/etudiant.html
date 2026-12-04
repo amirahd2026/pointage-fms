@@ -7,12 +7,16 @@
 <title>Mon espace étudiant – FMS UM6P</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
-<style>.wrap{max-width:1300px}</style>
+<style>.wrap{max-width:1300px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#eef1f5;color:#4a5a66}.pill.ok{background:#e6f4ea;color:#1f7a3a}.pill.warn{background:#fdecea;color:#b3261e}.pill.wait{background:#fdf1e4;color:#c56a12}
+.steps{list-style:none;padding:0;margin:0}.steps li{border-bottom:1px solid var(--line);padding:12px 0}.steps .nm{font-weight:700}.steps small{display:block;color:var(--muted)}
+.sj{border:2px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}.sj h3{margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}button.chip{min-height:34px;padding:0 14px;font-size:13px;background:#fff;color:var(--main);border:2px solid var(--line)}button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}</style>
 </head>
 <body>
 <div class="logobar"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"></div>
 <div class="top"><div class="brand">UM6P · FMS · MON ESPACE ÉTUDIANT</div><h1 id="title">Mon espace</h1><div class="who" id="who"><small>Accès</small><b>Étudiant</b><span id="whoS"></span></div></div>
-<nav class="topnav"><a data-v="planning" href="#planning">Mon planning</a><a data-v="presences" href="#presences">Mes présences</a><a href="/code.html">Pointer ma présence</a></nav>
+<nav class="topnav"><a data-v="planning" href="#planning">Mon planning</a><a data-v="presences" href="#presences">Mes présences</a><a data-v="projet" href="#projet">Mon projet de thèse</a><a data-v="stages" href="#stages">Mes stages</a><a href="/code.html">Pointer ma présence</a></nav>
 <div class="wrap">
   <div class="card" id="msg"><p class="muted" style="margin:0">Chargement…</p></div>
   <div id="app" hidden>
@@ -26,6 +30,10 @@
         <div class="weeknav"><button class="ghost small" id="prev">‹ Semaine précédente</button><input type="date" id="week" style="width:auto"><button class="ghost small" id="next">Semaine suivante ›</button></div></div>
       <div id="out" style="margin-top:14px"></div>
     </div>
+    <div class="card" data-view="projet" id="pjCard"></div>
+    <div class="card" data-view="projet" id="mtCard" hidden></div>
+    <div class="card" data-view="projet" id="fmCard" hidden></div>
+    <div class="card" data-view="stages"><h2 style="margin-top:0">Mes stages</h2><div style="overflow-x:auto"><table id="stT"></table></div><p class="muted" style="margin:10px 0 0">Les stages sont enregistrés par la scolarité et apparaissent aussi dans votre planning.</p></div>
     <div class="card" data-view="presences"><h2>Par matière</h2><div style="overflow-x:auto"><table id="mat"></table></div></div>
     <div class="card" data-view="presences"><h2>Détail des cours</h2><div class="row" style="margin-bottom:10px"><button class="chip small ghost" data-f="all">Tous</button><button class="chip small ghost" data-f="abs">Absences seulement</button></div><div style="overflow-x:auto"><table id="hist"></table></div></div>
   </div>
@@ -51,7 +59,7 @@ async function load(){
   D=r;C.setColors(r.colors);
   $('title').textContent=(r.name||r.email)+(r.promo?' · '+r.promo:'');$('whoS').textContent=(r.promo||'')+' · '+r.email;
   if(!r.promo){$('msg').hidden=false;$('msg').innerHTML='<p class="muted" style="margin:0">Votre email n’est pas encore dans la liste d’une promotion. Le planning et le suivi des présences s’afficheront dès que la scolarité l’aura ajouté.</p>';}else $('msg').hidden=true;
-  $('app').hidden=!r.promo;render();
+  $('app').hidden=!r.promo;render();renderProjet();
 }
 function render(){
   const h=D.history,p=h.filter(x=>x.present).length,a=h.length-p;
@@ -65,6 +73,48 @@ function render(){
   $('hist').innerHTML=`<thead><tr><th>Date</th><th>Horaire</th><th>Cours</th><th>Enseignant</th><th>Salle</th><th>Statut</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${C.fmtLong(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${esc(x.cours)}</td><td>${esc(x.enseignant)}</td><td>${esc(x.salle)}</td><td>${x.present?'<span class="st-p">✓ Présent(e)</span>':'<span class="st-a">✗ Absent(e)</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Rien à afficher.</td></tr>'}</tbody>`;
   document.querySelectorAll('[data-f]').forEach(b=>{b.classList.toggle('ghost',b.dataset.f!==filter);});
 }
+// ---------- projet de thèse, réunions, formations, stages ----------
+const api=(p,b)=>b?fetch('/api/'+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e,t,...b})}).then(r=>r.json()).catch(()=>({ok:false,error:'Erreur réseau.'})):fetch('/api/'+p+(p.includes('?')?'&':'?')+`e=${encodeURIComponent(e)}&t=${encodeURIComponent(t)}`,{cache:'no-store'}).then(r=>r.json()).catch(()=>({ok:false,error:'Erreur réseau.'}));
+const ETAT={a_faire:['à faire',''],soumis:['envoyée à l’encadrant','wait'],valide:['validée','ok'],a_revoir:['à revoir','warn']};
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+' Mo':Math.max(1,Math.round(n/1024))+' Ko';
+let SJ=null,sjType='';
+async function renderProjet(){
+  const d=D.dossier||{},p=d.projet;
+  $('stT').innerHTML=`<thead><tr><th>Service</th><th>Lieu</th><th>Du</th><th>Au</th><th>Horaires</th><th>Tuteur</th></tr></thead><tbody>${(d.stages||[]).map(x=>`<tr><td><b>${esc(x.service)}</b></td><td>${esc(x.lieu)}</td><td>${C.fmtLong(x.debut)}</td><td>${C.fmtLong(x.fin)}</td><td>${x.hDebut}–${x.hFin}</td><td>${esc(x.encadrant)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucun stage enregistré.</td></tr>'}</tbody>`;
+  const F=d.formations||[];$('fmCard').hidden=!F.length;
+  $('fmCard').innerHTML=`<h2 style="margin-top:0">Formations à suivre</h2>${F.map(x=>`<label style="display:flex;gap:10px;align-items:center;font-weight:400;border-bottom:1px solid var(--line);padding:8px 0"><input type="checkbox" style="width:auto;min-height:0" data-fm="${x.id}" ${x.done?'checked':''}> <span>${x.lien?`<a href="${esc(x.lien)}" target="_blank">${esc(x.titre)}</a>`:esc(x.titre)}${x.echeance?` <span class="muted">· avant le ${C.fmtD(x.echeance)}</span>`:''}</span></label>`).join('')}`;
+  const M=(D.rdv||[]).slice().sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut));$('mtCard').hidden=!M.length&&!p;
+  $('mtCard').innerHTML=`<h2 style="margin-top:0">Réunions avec mon encadrant et séances individuelles</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Horaire</th><th>Avec</th><th>Objet</th><th>Où</th><th>Compte rendu</th></tr></thead><tbody>${M.map(r=>`<tr><td>${C.fmtLong(r.date)}</td><td>${r.debut}–${r.fin}</td><td>${esc(r.teacherName)}</td><td>${esc(r.titre)}</td><td>${r.teams?'Teams':esc(r.lieu)}</td><td style="font-size:13px;white-space:pre-wrap">${r.crAt?(r.tenue===false?'Non tenue. ':'')+esc(r.compteRendu||'')+(r.prochaines?'\n→ '+esc(r.prochaines):''):'<span class="muted">—</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucune réunion pour l’instant. Votre encadrant la programme depuis son espace et vous recevez l’invitation Teams.</td></tr>'}</tbody></table></div>`;
+  if(p){
+    const v=p.etapes.filter(x=>x.etat==='valide').length;
+    $('pjCard').innerHTML=`<h2 style="margin-top:0">Mon projet ${p.type}</h2><p style="margin:0"><b>${esc(p.sujet)}</b></p><p class="muted" style="margin:4px 0 12px">Encadrant : ${esc(p.encadrant)} · ${v} / ${p.etapes.length} étapes validées</p><div class="bar"><i style="width:${Math.round(v/p.etapes.length*100)}%"></i></div>
+    <ul class="steps" style="margin-top:12px">${p.etapes.map((x,i)=>{const cur=p.etapes.findIndex(y=>y.etat!=='valide'),act=x.etat!=='valide'&&(i===cur||x.etat!=='a_faire'||(d.docs||[]).some(f=>f.etape===x.nom));const docs=(d.docs||[]).filter(f=>f.etape===x.nom),conv=/convention/i.test(x.nom);return `<li style="${x.etat==='a_faire'&&!act?'opacity:.6':''}"><div class="row" style="justify-content:space-between"><span><span class="nm">${i+1}. ${esc(x.nom)}</span> <span class="pill ${ETAT[x.etat]?.[1]||''}">${ETAT[x.etat]?.[0]||x.etat}</span></span></div>
+      ${x.commentaire?`<small>Encadrant : ${esc(x.commentaire)}</small>`:''}${docs.map(f=>`<small><a href="#" data-doc="${f.id}">📎 ${esc(f.name)}</a> (${kb(f.size)})</small>`).join('')}
+      ${act?`<div class="row" style="margin-top:8px">${conv?`<a class="btn small ghost" target="_blank" href="/convention.html?kind=etu&e=${encodeURIComponent(e)}&t=${encodeURIComponent(t)}">Générer la convention à signer</a>`:''}<label class="btn small ghost" style="margin:0;cursor:pointer">${conv?'Déposer la convention signée':'Déposer un document'}<input type="file" hidden data-up="${esc(x.nom)}" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.xlsx,.pptx"></label>${x.etat==='soumis'?`<button class="ghost small" data-sub="${esc(x.nom)}" data-undo="1">Annuler l’envoi</button>`:`<button class="small" data-sub="${esc(x.nom)}">Envoyer à l’encadrant pour validation</button>`}</div>`:''}</li>`;}).join('')}</ul><p class="err" id="pjErr"></p>`;
+    return;}
+  // pas encore de projet : choisir un sujet
+  if(!SJ){const r=await api('me/dossier/sujets');if(!r.ok){$('pjCard').innerHTML=`<p class="err">${esc(r.error)}</p>`;return;}SJ=r;if(!sjType)sjType=/pharmacie/i.test(D.promo||'')?'PharmD':/m[ée]decine/i.test(D.promo||'')?'MD':'';}
+  const C2=SJ.candidatures,pend=C2.find(c=>c.statut==='attente'),CST={attente:['en attente de l’encadrant','wait'],acceptee:['acceptée','ok'],refusee:['refusée','warn'],retiree:['retirée','']};
+  const L=SJ.sujets.filter(x=>!sjType||x.type===sjType);
+  $('pjCard').innerHTML=`<h2 style="margin-top:0">Choisir mon sujet de thèse</h2><p class="muted" style="margin-top:-4px">Les enseignants proposent les sujets. Choisissez celui qui vous intéresse : l’enseignant reçoit votre candidature et l’accepte ou la refuse. Une seule candidature à la fois.</p>
+  ${C2.filter(c=>c.statut!=='retiree').map(c=>{const x=SJ.sujets.find(y=>y.id===c.sujetId);return `<div class="sj" style="background:var(--cream)"><span class="pill ${CST[c.statut][1]}">${CST[c.statut][0]}</span> <b>${esc(x?.titre||'Sujet')}</b> · ${esc(x?.teacherName||'')}${c.reponse?`<br><span class="muted">Réponse : ${esc(c.reponse)}</span>`:''}${c.statut==='attente'?` <button class="ghost small" data-wd="${c.sujetId}">Retirer ma candidature</button>`:''}</div>`;}).join('')}
+  <div class="chips" style="margin:10px 0 14px">${['','MD','PharmD','PhD'].map(k=>`<button class="chip ${sjType===k?'on':''}" data-ty="${k}">${k||'Tous'}</button>`).join('')}</div>
+  ${L.map(x=>{const full=x.pris>=x.places,mine=C2.find(c=>c.sujetId===x.id&&c.statut!=='retiree');return `<div class="sj"><span class="pill">${x.type}</span> ${full?'<span class="pill warn">complet</span>':`<span class="pill ok">${x.places-x.pris} place(s)</span>`}<h3>${esc(x.titre)}</h3><p class="muted" style="margin:0 0 6px">Proposé par ${esc(x.teacherName)}${x.motsCles?' · '+esc(x.motsCles):''}</p><p style="margin:0;white-space:pre-wrap">${esc(x.description||'')}</p>${!full&&!pend&&!mine&&!x.closed?`<div class="row" style="margin-top:10px"><button class="small" data-pick="${x.id}">Ce sujet m’intéresse</button></div>`:''}</div>`;}).join('')||'<p class="muted">Aucun sujet ouvert pour l’instant.</p>'}<p class="err" id="pjErr"></p>`;
+}
+async function dl(id){const r=await api('me/dossier/doc?id='+id);if(!r.ok)return alert(r.error);const f=r.file,b=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0)),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:f.type}));a.download=f.name;a.click();}
+document.addEventListener('change',async ev=>{
+  const f=ev.target.closest('[data-up]');if(f&&f.files[0]){const file=f.files[0];if(file.size>4*1048576){$('pjErr').textContent='Fichier trop lourd : 4 Mo maximum.';return;}
+    $('pjErr').textContent='Envoi…';const data=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.readAsDataURL(file);});
+    const r=await api('me/dossier/upload',{name:file.name,type:file.type,data,etape:f.dataset.up});if(!r.ok){$('pjErr').textContent=r.error;return;}D.dossier=r.dossier;renderProjet();return;}
+  const fm=ev.target.closest('[data-fm]');if(fm){const r=await api('me/dossier/formation',{id:fm.dataset.fm,done:fm.checked});if(r.ok){D.dossier=r.dossier;}}
+});
+document.addEventListener('click',async ev=>{
+  const ty=ev.target.closest('[data-ty]');if(ty){sjType=ty.dataset.ty;renderProjet();return;}
+  const pk=ev.target.closest('[data-pick]');if(pk){const m=prompt('Quelques mots pour l’enseignant : pourquoi ce sujet vous intéresse (facultatif)');if(m===null)return;const r=await api('me/dossier/candidater',{sujetId:pk.dataset.pick,message:m});if(!r.ok){$('pjErr').textContent=r.error;return;}SJ=null;renderProjet();return;}
+  const wd=ev.target.closest('[data-wd]');if(wd){await api('me/dossier/candidater',{withdraw:wd.dataset.wd});SJ=null;renderProjet();return;}
+  const sb=ev.target.closest('[data-sub]');if(sb){const note=sb.dataset.undo?'':prompt('Message pour votre encadrant (facultatif)')??null;if(note===null)return;const r=await api('me/dossier/step',{etape:sb.dataset.sub,note,undo:!!sb.dataset.undo});if(!r.ok){$('pjErr').textContent=r.error;return;}D.dossier=r.dossier;renderProjet();return;}
+  const dd=ev.target.closest('[data-doc]');if(dd){ev.preventDefault();dl(dd.dataset.doc);return;}
+});
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-f]');if(b&&D){filter=b.dataset.f;render();}});
 $('week').onchange=load;
 $('prev').onclick=()=>{$('week').value=C.addDays(C.mondayOf($('week').value),-7);load();};

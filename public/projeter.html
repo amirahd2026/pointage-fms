@@ -62,18 +62,18 @@ function render(){
   const now=Date.now()+skew,open=D.open.filter(c=>now<=c.closesAt+30000);
   if(!open.length){
     const n=D.next;
-    $('main').innerHTML=`<div class="wait"><div class="promo muted" style="letter-spacing:2px;text-transform:uppercase;font-weight:700">${esc(D.promo)}</div>${n?`<h1>Prochain cours : ${esc(n.cours)}</h1><p>${n.debut}–${n.fin}${n.salle?' · '+esc(n.salle):''}${n.enseignant?' · '+esc(n.enseignant):''}</p><p class="muted">Le code de présence s’affichera ici à ${hm(n.opensAt)}, 10 minutes avant le début. Laissez cette page ouverte.</p>`:`<h1>Aucun autre cours aujourd’hui</h1><p class="muted">Cette page affiche automatiquement le code de présence de chaque cours de ${esc(D.promo)}, de 10 minutes avant le début jusqu’à 15 minutes après.</p>`}</div>`;
+    $('main').innerHTML=`<div class="wait"><div class="promo muted" style="letter-spacing:2px;text-transform:uppercase;font-weight:700">${esc(D.promo)}</div>${n?`<h1>Prochain cours : ${esc(n.cours)}</h1><p>${n.debut}–${n.fin}${n.salle?' · '+esc(n.salle):''}${n.enseignant?' · '+esc(n.enseignant):''}</p><p class="muted">${n.phase==='fin'?`Le code de fin de cours s’affichera ici à ${hm(n.opensAt)}, 10 minutes avant la fin.`:`Le code de présence s’affichera ici à ${hm(n.opensAt)}, 10 minutes avant le début.`} Laissez cette page ouverte.</p>`:`<h1>Aucun autre cours aujourd’hui</h1><p class="muted">Cette page affiche automatiquement le code de présence de chaque cours de ${esc(D.promo)}, de 10 minutes avant le début jusqu’à 15 minutes après.</p>`}</div>`;
     lastQR='';return;}
   const c=open[Math.min(pick,open.length-1)],m=Math.floor(now/60000),hit=c.codes.find(x=>x[0]===m);
   const closed=now>c.closesAt,code=closed?'––––':(hit?hit[1]:'––––'),left=60-Math.floor(now/1000)%60,minsLeft=Math.ceil((c.closesAt-now)/60000);
   const url=`${location.origin}/code.html?code=${code}`;
-  const head=open.length>1?`<div class="tabsP">${open.map((x,i)=>`<button class="${i===Math.min(pick,open.length-1)?'':'ghost'} small" data-pk="${i}">${esc(x.groupe||x.cours)}</button>`).join('')}</div>`:'';
-  if(!$('codeNow')||$('main').dataset.c!==c.id){
-    $('main').dataset.c=c.id;
-    $('main').innerHTML=`<div class="stage"><div class="info">${head}<div class="promo">${esc(D.promo)}${c.groupe?' · '+esc(c.groupe):''}</div><h1>${esc(c.cours)}</h1>
+  const head=open.length>1?`<div class="tabsP">${open.map((x,i)=>`<button class="${i===Math.min(pick,open.length-1)?'':'ghost'} small" data-pk="${i}">${esc(x.groupe||x.cours)}${x.phase==='fin'?' · fin':''}</button>`).join('')}</div>`:'';
+  if(!$('codeNow')||$('main').dataset.c!==c.key){
+    $('main').dataset.c=c.key;
+    $('main').innerHTML=`<div class="stage"><div class="info">${head}<div class="promo">${esc(D.promo)}${c.groupe?' · '+esc(c.groupe):''}${c.distance?' · cours à distance':''}</div><h1>${esc(c.cours)}</h1>
       <div class="meta"><div><b>Horaire</b>${c.debut}–${c.fin}</div>${c.enseignant?`<div><b>Prof</b>${esc(c.enseignant)}</div>`:''}${c.salle?`<div><b>Salle</b>${esc(c.salle)}</div>`:''}</div>
-      <div class="howto">Scannez le QR code, ou ouvrez <span class="url">${esc(location.host)}</span> et tapez le code.<br>Pas de réseau ? Pointez quand même : votre pointage sera envoyé dès que votre téléphone retrouvera du réseau.</div></div>
-      <div class="codebox"><div class="lbl">Code de présence</div><div class="code" id="codeNow"></div><div class="bar"><i id="barI"></i></div><div id="qr"></div><div class="closes" id="closes"></div></div></div>`;
+      <div class="howto">${c.distance?`Ouvrez <span class="url">${esc(location.host)}/code.html</span> et tapez le code.<br>${c.phase==='fin'?'<b>Code de fin de cours :</b> sans lui, la présence n’est pas validée.':'Cours à distance : un second code sera affiché à la fin du cours.'}`:`Scannez le QR code, ou ouvrez <span class="url">${esc(location.host)}</span> et tapez le code.<br>Pas de réseau ? Pointez quand même : votre pointage sera envoyé dès que votre téléphone retrouvera du réseau.`}</div></div>
+      <div class="codebox"><div class="lbl">${c.phase==='fin'?'Code de fin de cours':'Code de présence'}</div><div class="code" id="codeNow"></div><div class="bar"><i id="barI"></i></div><div id="qr"></div><div class="closes" id="closes"></div></div></div>`;
     lastQR='';}
   $('codeNow').textContent=code;$('barI').style.width=(left/60*100)+'%';
   $('closes').className='closes'+(minsLeft<=3&&!closed?' warn':'');

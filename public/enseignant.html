@@ -10,18 +10,57 @@
 <style>.wrap{max-width:1300px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 button.chip{min-height:34px;padding:0 14px;font-size:13px;background:#fff;color:var(--main);border:2px solid var(--line)}
-button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}</style>
+button.chip.on{background:var(--main);color:#fff;border-color:var(--main)}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#eef1f5;color:#4a5a66}.pill.ok{background:#e6f4ea;color:#1f7a3a}.pill.warn{background:#fdecea;color:#b3261e}.pill.wait{background:#fdf1e4;color:#c56a12}
+.steps{list-style:none;padding:0;margin:0}.steps li{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}
+.steps li .nm{font-weight:700}.steps li small{display:block;color:var(--muted)}
+.lrow{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}.lrow input{width:auto;min-height:0}
+tr[data-st]{cursor:pointer}tr[data-st]:hover{background:#f3f8f4}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 16px}</style>
 </head>
 <body>
 <div class="logobar"><img src="/logo-fms.png" alt="UM6P · Faculty of Medical Sciences"></div>
 <div class="top"><div class="brand">UM6P · FMS · MON ESPACE ENSEIGNANT</div><h1 id="title">Mon espace</h1><div class="who" id="who"><small>Accès</small><b>Enseignant</b><span id="whoS"></span></div></div>
-<nav class="topnav"><a data-v="planning" href="#planning">Mon planning</a><a data-v="projeter" href="#projeter">Projeter le code</a><a data-v="heures" href="#heures">Heures enseignées</a><a data-v="assiduite" href="#assiduite">Présence des étudiants</a></nav>
+<nav class="topnav"><a data-v="planning" href="#planning">Mon planning</a><a data-v="projeter" href="#projeter">Projeter le code</a><a data-v="heures" href="#heures">Heures enseignées</a><a data-v="assiduite" href="#assiduite">Présence des étudiants</a><a data-v="sujets" href="#sujets">Sujets de recherche</a><a data-v="etudiants" href="#etudiants">Mes étudiants encadrés</a><a data-v="rdv" href="#rdv">Séances individuelles</a></nav>
 <div class="wrap">
   <div class="card" id="msg"><p class="muted" style="margin:0">Chargement…</p></div>
   <div id="app" hidden>
     <div class="card" id="projCard" data-view="projeter planning"><h2 style="margin-top:0">Code de présence à projeter</h2>
-      <p class="muted" style="margin-top:-4px">Au début du cours, ouvrez cette page sur l’ordinateur de la salle et projetez-la : elle affiche le QR code et un code à 4 chiffres qui change chaque minute. Les étudiants scannent ou tapent le code. Le pointage ferme 15 minutes après le début du cours.</p>
-      <div class="row" id="projBtns"></div></div>
+      <p class="muted" style="margin-top:-4px">Au début du cours, projetez cette page 3 à 5 minutes : elle affiche le QR code et un code à 4 chiffres qui change chaque minute. Vous pouvez ensuite la fermer. Le délégué ouvre le même lien sur son téléphone (il marche sans réseau) : un retardataire y lit le code pendant les 15 premières minutes et il est marqué « en retard ».<br><b>Cours à distance :</b> partagez cette page à l’écran dans Teams au début, puis à nouveau à la fin du cours (un second code s’affiche 10 minutes avant la fin). L’étudiant doit taper les deux codes.</p>
+      <div class="row" id="projBtns"></div><div class="row" id="projLinks" style="margin-top:8px"></div></div>
+    <div class="card" data-view="projeter"><h2 style="margin-top:0">Retardataires (plus de 15 minutes)</h2>
+      <p class="muted" style="margin-top:-4px">Le code ne marche plus 15 minutes après le début. Cochez ici les étudiants arrivés ensuite : ils sont marqués présents, en retard. Possible le jour même du cours.</p>
+      <div id="lateList"></div><div id="lateBox"></div></div>
+    <div class="card" data-view="sujets"><h2 style="margin-top:0" id="sjT">Proposer un sujet de recherche</h2>
+      <p class="muted" style="margin-top:-4px">Les étudiants voient les sujets ouverts dans leur espace et choisissent celui qui les intéresse. Vous acceptez ou refusez chaque candidature. Une fois acceptée, le projet démarre : la convention d’encadrement est générée, à signer puis déposer sur la plateforme.</p>
+      <form id="sjForm" novalidate><div class="grid2">
+        <div><label for="sjType">Type de thèse</label><select id="sjType"><option value="MD">MD (doctorat en médecine)</option><option value="PharmD">PharmD (doctorat en pharmacie)</option><option value="PhD">PhD</option></select></div>
+        <div><label for="sjPlaces">Nombre d’étudiants</label><input type="number" id="sjPlaces" min="1" max="10" value="1"></div></div>
+        <label for="sjTitre">Titre du sujet</label><input id="sjTitre">
+        <label for="sjDesc">Description (contexte, objectifs, méthode, prérequis)</label><textarea id="sjDesc" rows="4"></textarea>
+        <label for="sjMots">Mots-clés (facultatif)</label><input id="sjMots" placeholder="cardiologie, épidémiologie…">
+        <div class="err" id="sjErr"></div>
+        <div class="row" style="margin-top:12px"><button id="sjGo">Publier le sujet</button><button type="button" class="ghost" id="sjNew" hidden>Annuler la modification</button></div></form></div>
+    <div class="card" data-view="sujets"><h2>Mes sujets et les candidatures</h2><div id="sjList"><p class="muted">Chargement…</p></div></div>
+    <div class="card" data-view="etudiants"><h2 style="margin-top:0">Mes étudiants encadrés</h2>
+      <p class="muted" style="margin-top:-4px">Étudiants dont vous encadrez le projet MD, PharmD ou PhD, ou le stage. Cliquez sur un étudiant pour voir son avancement, ses documents et valider ses étapes.</p>
+      <div style="overflow-x:auto"><table id="encT"></table></div></div>
+    <div class="card" data-view="etudiants" id="encCard" hidden></div>
+    <div class="card" data-view="rdv"><h2 style="margin-top:0">Programmer une séance individuelle</h2>
+      <p class="muted" style="margin-top:-4px">Cours one to one ou réunion d’encadrement. La séance s’ajoute à votre planning et à celui de l’étudiant, et compte dans vos heures. Ensuite, Teams (ou Outlook) s’ouvre avec l’invitation déjà remplie : vérifiez-la et cliquez sur Envoyer.</p>
+      <form id="rForm" novalidate><div class="grid2">
+        <div><label for="rStu">Étudiant</label><input id="rStu" list="dlStu" autocomplete="off" placeholder="Tapez le nom de l’étudiant"><datalist id="dlStu"></datalist></div>
+        <div><label for="rType">Type</label><select id="rType"><option value="cours">Cours individuel (one to one)</option><option value="encadrement">Réunion d’encadrement (MD, PharmD, PhD, stage)</option></select></div>
+        <div><label for="rTitre">Objet</label><input id="rTitre" placeholder="Ex. : Révision du protocole"></div>
+        <div><label for="rDate">Date</label><input type="date" id="rDate"></div>
+        <div><label for="rDebut">Début</label><input type="time" id="rDebut" value="14:00" step="300"></div>
+        <div><label for="rFin">Fin</label><input type="time" id="rFin" value="15:00" step="300"></div>
+        <div><label for="rOu">Où</label><select id="rOu"><option value="teams">Sur Teams</option><option value="salle">En présentiel</option></select></div>
+        <div id="rLieuW" hidden><label for="rLieu">Lieu</label><input id="rLieu" placeholder="Bureau, salle…"></div></div>
+        <label for="rNote">Message pour l’étudiant (facultatif)</label><textarea id="rNote" rows="2"></textarea>
+        <div class="err" id="rErr"></div>
+        <div class="row" style="margin-top:12px"><button id="rGo">Enregistrer et préparer l’invitation</button><span class="muted" id="rMsg"></span></div></form></div>
+    <div class="card" data-view="rdv"><h2>Mes séances individuelles</h2><div style="overflow-x:auto"><table id="rT"></table></div></div>
     <div class="card" data-view="planning" style="overflow-x:auto">
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">Mon planning</h2>
         <div class="weeknav"><button class="ghost small" id="prev">‹ Semaine précédente</button><input type="date" id="week" style="width:auto"><button class="ghost small" id="next">Semaine suivante ›</button></div></div>
@@ -49,7 +88,7 @@ let e=q.get('e'),t=q.get('t');
 if(!e||!t){try{const u=new URL(localStorage.getItem('pt_ens')||'',location.origin);e=u.searchParams.get('e');t=u.searchParams.get('t');}catch(x){}}
 let D=null,per='year',pf='';const DEF='planning';
 function showView(){const v=(location.hash||'#'+DEF).slice(1);document.querySelectorAll('[data-view]').forEach(x=>{x.hidden=!x.dataset.view.split(' ').includes(v);});document.querySelectorAll('.topnav a[data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===v));}
-addEventListener('hashchange',()=>{showView();scrollTo(0,0);if(D)render();});showView();
+addEventListener('hashchange',()=>{showView();scrollTo(0,0);if(D)render();if(location.hash==='#sujets'&&D)loadSujets();});showView();
 $('week').value=C.mondayOf(q.get('semaine')||C.today());
 const hrs=m=>{const h=Math.floor(m/60),mm=m%60;return `${h} h${mm?String(mm).padStart(2,'0'):''}`;};
 function fromOf(){const d=C.today();if(per==='month')return d.slice(0,8)+'01';if(per==='sem'){const m=+d.slice(5,7),y=d.slice(0,4);return m>=9?`${y}-09-01`:m>=2?`${y}-02-01`:`${+y-1}-09-01`;}return D.from;}
@@ -61,7 +100,8 @@ async function load(){
   try{localStorage.setItem('pt_ens',`/enseignant.html?e=${encodeURIComponent(e)}&t=${t}`);}catch(x){}
   D=r;C.setColors(r.colors);
   {const td=C.today(),today=[...new Set(r.week.filter(c=>c.date===td&&!c.cancelled).map(c=>c.promotion))],ps=today.length?today:Object.keys(r.proj||{});
-   $('projBtns').innerHTML=ps.length?ps.map(p=>`<a class="btn" target="_blank" href="/projeter.html?promo=${encodeURIComponent(p)}&k=${encodeURIComponent(r.proj[p])}">Projeter le code · ${esc(p)}</a>`).join(''):'<span class="muted">Aucun cours cette semaine.</span>';}$('title').textContent=r.name;$('whoS').textContent=r.email;$('msg').hidden=true;$('app').hidden=false;render();
+   $('projBtns').innerHTML=ps.length?ps.map(p=>`<a class="btn" target="_blank" href="/projeter.html?promo=${encodeURIComponent(p)}&k=${encodeURIComponent(r.proj[p])}">Projeter le code · ${esc(p)}</a>`).join(''):'<span class="muted">Aucun cours cette semaine.</span>';}$('projLinks').innerHTML=Object.keys(r.proj||{}).length?'<span class="muted" style="font-size:13px">Lien à donner au délégué :</span> '+Object.entries(r.proj).map(([p,k])=>`<button class="ghost small" data-copy="${esc(location.origin+'/projeter.html?promo='+encodeURIComponent(p)+'&k='+encodeURIComponent(k))}">Copier le lien · ${esc(p)}</button>`).join(''):'';
+  $('title').textContent=r.name;$('whoS').textContent=r.email;$('msg').hidden=true;$('app').hidden=false;render();renderExtra();if(location.hash==='#sujets')loadSujets();
 }
 function render(){
   const monday=$('week').value,promos=[...new Set(D.week.map(c=>c.promotion))].sort();
@@ -83,6 +123,79 @@ function render(){
   $('aSes').innerHTML=`<thead><tr><th>Date</th><th>Horaire</th><th>Promotion</th><th>Cours</th><th>Démarrage</th><th>Présents</th><th>Taux</th></tr></thead><tbody>${S.map(x=>`<tr><td>${C.fmtLong(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${esc(x.promotion)}</td><td>${esc(x.cours)}</td><td>${x.opened==null?'—':x.opened<=5?'à l’heure':'+'+x.opened+' min'}</td><td>${x.pointages}${x.expected?' / '+x.expected:''}</td><td>${x.expected?'<b>'+pc(Math.min(x.pointages,x.expected),x.expected)+' %</b>':'—'}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Aucune séance sur cette période.</td></tr>'}</tbody>`;
   $('hist').innerHTML=`<thead><tr><th>Date</th><th>Horaire</th><th>Durée</th><th>Promotion</th><th>Cours</th><th>Salle</th><th>Étudiants pointés</th></tr></thead><tbody>${S.map(x=>`<tr><td>${C.fmtLong(x.date)}</td><td>${x.debut}–${x.fin}</td><td>${hrs(x.minutes)}</td><td>${esc(x.promotion)}${x.groupe?' · '+esc(x.groupe):''}</td><td>${esc(x.cours)}</td><td>${esc(x.salle)}</td><td>${x.pointages}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Aucune séance sur cette période.</td></tr>'}</tbody>`;
 }
+// ---------- retardataires, étudiants encadrés, séances individuelles ----------
+const api=(p,b)=>b?fetch('/api/'+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({e,t,...b})}).then(r=>r.json()).catch(()=>({ok:false,error:'Erreur réseau.'})):fetch('/api/'+p+(p.includes('?')?'&':'?')+`e=${encodeURIComponent(e)}&t=${encodeURIComponent(t)}`,{cache:'no-store'}).then(r=>r.json()).catch(()=>({ok:false,error:'Erreur réseau.'}));
+const ETAT={a_faire:['à faire',''],soumis:['à valider','wait'],valide:['validée','ok'],a_revoir:['à revoir','warn']};
+const pill=x=>`<span class="pill ${ETAT[x]?.[1]||''}">${ETAT[x]?.[0]||x}</span>`;
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+' Mo':Math.max(1,Math.round(n/1024))+' Ko';
+let STU=null,ENC=null;
+function teamsUrl(r){const st=new Date(`${r.date}T${r.debut}:00`),en=new Date(`${r.date}T${r.fin}:00`),sub=`${r.type==='encadrement'?'Encadrement':'Séance individuelle'} – ${r.titre}`,body=(r.note?r.note+'\n\n':'')+'Séance programmée sur la plateforme FMS.';
+  if(r.teams)return 'https://teams.microsoft.com/l/meeting/new?'+new URLSearchParams({subject:sub,attendees:r.studentEmail,startTime:st.toISOString(),endTime:en.toISOString(),content:body}).toString().replace(/\+/g,'%20');
+  return 'https://outlook.office.com/calendar/deeplink/compose?'+new URLSearchParams({subject:sub,to:r.studentEmail,startdt:st.toISOString(),enddt:en.toISOString(),location:r.lieu||'',body}).toString().replace(/\+/g,'%20');}
+function renderExtra(){
+  const td=C.today(),now=new Date(),hm=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const L=D.sessions.filter(x=>x.date===td&&x.id&&x.debut<=hm);
+  $('lateList').innerHTML=L.length?L.map(x=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0"><span><b>${esc(x.cours)}</b><br><span class="muted">${esc(x.promotion)} · ${x.debut}–${x.fin}${x.mode==='distance'?' · à distance':''}</span></span><button class="ghost small" data-late="${esc(x.id)}">Ajouter des retardataires</button></div>`).join(''):'<p class="muted" style="margin:0">Aucun de vos cours n’a commencé aujourd’hui.</p>';
+  const E=D.encadres||[];
+  $('encT').innerHTML=`<thead><tr><th>Étudiant</th><th>Promotion</th><th>Encadrement</th><th>Projet</th><th>Avancement</th><th>À valider</th><th>Stage en cours</th></tr></thead><tbody>${E.map(x=>`<tr data-st="${esc(x.email)}"><td><b>${esc(x.nom)}</b><br><span class="muted" style="font-size:12px">${esc(x.email)}</span></td><td>${esc(x.promo)}</td><td>${esc(x.roles.join(', '))}</td><td>${x.type?`<b>${x.type}</b> · ${esc(x.sujet||'sujet à préciser')}`:'—'}</td><td>${x.etapes?`${x.valides} / ${x.etapes} étapes<div class="bar" style="margin-top:4px"><i style="width:${Math.round(x.valides/x.etapes*100)}%"></i></div>`:'—'}</td><td>${x.aValider?`<span class="pill wait">${x.aValider}</span>`:''}</td><td>${esc(x.stageActuel||'—')}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Aucun étudiant ne vous est rattaché pour l’instant. La scolarité vous désigne comme encadrant dans la fiche de l’étudiant.</td></tr>'}</tbody>`;
+  const up=(D.rdv||[]).slice().sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut));
+  $('rT').innerHTML=`<thead><tr><th>Date</th><th>Horaire</th><th>Étudiant</th><th>Type</th><th>Objet</th><th>Où</th><th></th></tr></thead><tbody>${up.map(r=>`<tr><td>${C.fmtLong(r.date)}</td><td>${r.debut}–${r.fin}</td><td>${esc(r.studentName)}<br><span class="muted" style="font-size:12px">${esc(r.promo)}</span></td><td>${r.type==='encadrement'?'Encadrement':'Cours individuel'}</td><td>${esc(r.titre)}</td><td>${r.teams?'Teams':esc(r.lieu)}</td><td style="white-space:nowrap">${r.date>=td?`<a class="btn small" target="_blank" href="${esc(teamsUrl(r))}">${r.teams?'Invitation Teams':'Invitation Outlook'}</a> <button class="ghost small" data-cx="${esc(r.id)}">Annuler</button>`:''}${r.date<=td?` <button class="${r.crAt?'ghost ':''}small" data-cr="${esc(r.id)}">${r.crAt?'Compte rendu ✓':'Ajouter le compte rendu'}</button>`:''}</td></tr>${r.crAt?`<tr><td></td><td colspan="6" class="muted" style="font-size:13px;white-space:pre-wrap">${r.tenue===false?'<b>Non tenue.</b> ':''}${esc(r.compteRendu||'')}${r.prochaines?'\n<b>Prochaines étapes :</b> '+esc(r.prochaines):''}</td></tr>`:''}`).join('')||'<tr><td colspan="7" class="muted">Aucune séance programmée.</td></tr>'}</tbody>`;
+  if(!$('rDate').value)$('rDate').value=td;
+}
+let SJ=null,sjEdit=null;
+async function loadSujets(){const r=await api('me/sujets');if(!r.ok){$('sjList').innerHTML=`<p class="err">${esc(r.error)}</p>`;return;}SJ=r.sujets;
+  const CST={attente:['en attente','wait'],acceptee:['acceptée','ok'],refusee:['refusée','warn']};
+  $('sjList').innerHTML=SJ.length?SJ.map(x=>`<div class="card" style="background:var(--cream);margin:0 0 12px"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><span class="pill">${x.type}</span> ${x.closed?'<span class="pill warn">fermé</span>':x.pris>=x.places?'<span class="pill ok">complet</span>':'<span class="pill ok">ouvert</span>'} <span class="muted">${x.pris} / ${x.places} place(s) prise(s)</span><h3 style="margin:6px 0">${esc(x.titre)}</h3><p class="muted" style="margin:0;white-space:pre-wrap">${esc(x.description||'')}</p></div><div class="row"><button class="ghost small" data-sje="${x.id}">Modifier</button><button class="ghost small" data-sjc="${x.id}" data-cl="${x.closed?0:1}">${x.closed?'Rouvrir':'Fermer'}</button></div></div>
+    ${x.candidatures.length?`<table style="margin-top:10px"><tbody>${x.candidatures.map(c=>`<tr><td><b>${esc(c.nom)}</b><br><span class="muted" style="font-size:12px">${esc(c.promo)} · ${esc(c.email)}</span></td><td style="font-size:13px">${esc(c.message||'')}</td><td><span class="pill ${CST[c.statut]?.[1]||''}">${CST[c.statut]?.[0]||c.statut}</span></td><td style="white-space:nowrap">${c.statut==='attente'?`<button class="small" data-dec="acceptee" data-sj="${x.id}" data-em="${esc(c.email)}">Accepter</button> <button class="ghost small" data-dec="refusee" data-sj="${x.id}" data-em="${esc(c.email)}">Refuser</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="muted" style="margin:8px 0 0">Pas encore de candidature.</p>'}</div>`).join(''):'<p class="muted">Vous n’avez pas encore proposé de sujet.</p>';}
+$('sjForm').onsubmit=async ev=>{ev.preventDefault();$('sjErr').textContent='';const b={id:sjEdit||undefined,type:$('sjType').value,places:$('sjPlaces').value,titre:$('sjTitre').value.trim(),description:$('sjDesc').value.trim(),motsCles:$('sjMots').value.trim()};
+  if(!b.titre)return $('sjErr').textContent='Indiquez le titre du sujet.';$('sjGo').disabled=true;const r=await api('me/sujet',b);$('sjGo').disabled=false;if(!r.ok)return $('sjErr').textContent=r.error;
+  sjEdit=null;$('sjForm').reset();$('sjGo').textContent='Publier le sujet';$('sjNew').hidden=true;$('sjT').textContent='Proposer un sujet de recherche';loadSujets();};
+$('sjNew').onclick=()=>{sjEdit=null;$('sjForm').reset();$('sjGo').textContent='Publier le sujet';$('sjNew').hidden=true;$('sjT').textContent='Proposer un sujet de recherche';};
+async function openLate(id){
+  $('lateBox').innerHTML='<p class="muted">Chargement…</p>';const r=await api(`me/late?id=${encodeURIComponent(id)}`);
+  if(!r.ok){$('lateBox').innerHTML=`<p class="err">${esc(r.error)}</p>`;return;}
+  const abs=r.students.filter(x=>!x.present).sort((a,b)=>a.nom.localeCompare(b.nom));
+  $('lateBox').innerHTML=`<div class="card" style="margin-top:12px;background:var(--cream)"><h3 style="margin-top:0">${esc(r.course.cours)} · ${esc(r.course.promotion)} · ${r.course.debut}–${r.course.fin}</h3>${abs.length?`<input id="lateQ" placeholder="Rechercher un nom" style="margin-bottom:8px"><div id="lateRows">${abs.map(x=>`<label class="lrow" data-n="${esc(C.esc((x.nom+' '+x.prenom).toLowerCase()))}"><input type="checkbox" value="${esc(x.email)}"> <span><b>${esc(x.nom)}</b> ${esc(x.prenom)}${x.debutSeul?' <span class="pill wait">code de début seulement</span>':''}</span></label>`).join('')}</div><div class="row" style="margin-top:12px"><button data-latego="${esc(r.course.id)}">Marquer présents, en retard</button><span class="muted" id="lateMsg"></span></div>`:'<p class="ok" style="margin:0">Tous les étudiants de la liste sont déjà présents.</p>'}</div>`;
+  const q=$('lateQ');if(q)q.oninput=()=>{const v=q.value.toLowerCase();document.querySelectorAll('#lateRows .lrow').forEach(l=>{l.hidden=v&&!l.dataset.n.includes(v);});};
+}
+async function openEnc(email){
+  const r=await api(`me/encadre?email=${encodeURIComponent(email)}`);const box=$('encCard');box.hidden=false;
+  if(!r.ok){box.innerHTML=`<p class="err">${esc(r.error)}</p>`;return;}
+  ENC=r;const d=r.dossier,p=d.projet,st=r.student;
+  box.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc((st.nom||'')+' '+(st.prenom||''))}</h2><button class="ghost small" id="encX">Fermer</button></div><p class="muted" style="margin:4px 0 14px">${esc(st.promo||'')} · ${esc(st.email)}</p>
+  ${p?`<h3>Projet ${p.type}${p.sujet?' : '+esc(p.sujet):''}</h3><ul class="steps">${p.etapes.map(x=>`<li><div><span class="nm">${esc(x.nom)}</span> ${pill(x.etat)}<small>${x.note?'Étudiant : '+esc(x.note)+' · ':''}${x.commentaire?'Commentaire : '+esc(x.commentaire)+' · ':''}${x.date?new Date(x.date).toLocaleDateString('fr-FR'):''}${x.par?' · '+esc(x.par):''}</small>${(d.docs||[]).filter(f=>f.etape===x.nom).map(f=>`<small><a href="#" data-doc="${esc(f.id)}">📎 ${esc(f.name)}</a> (${kb(f.size)})</small>`).join('')}</div>${r.encadrant?`<div class="row">${x.etat!=='valide'?`<button class="small" data-val="${esc(x.nom)}" data-et="valide">Valider</button><button class="ghost small" data-val="${esc(x.nom)}" data-et="a_revoir">À revoir</button>`:`<button class="ghost small" data-val="${esc(x.nom)}" data-et="a_faire">Annuler la validation</button>`}</div>`:''}</li>`).join('')}</ul>`:'<p class="muted">Pas de projet MD, PharmD ou PhD enregistré.</p>'}
+  ${p?`<p><a class="btn small ghost" target="_blank" href="/convention.html?kind=ens&e=${encodeURIComponent(e)}&t=${encodeURIComponent(t)}&email=${encodeURIComponent(st.email)}">Voir la convention d’encadrement</a></p>`:''}
+  <h3>Réunions d’encadrement</h3>${(()=>{const M=(D.rdv||[]).filter(r=>r.studentEmail===st.email).sort((a,b)=>(b.date+b.debut).localeCompare(a.date+a.debut));return M.length?`<table><tbody>${M.map(r=>`<tr><td>${C.fmtD(r.date)} ${r.debut}</td><td>${esc(r.titre)}</td><td style="font-size:13px;white-space:pre-wrap">${r.crAt?(r.tenue===false?'Non tenue. ':'')+esc(r.compteRendu||''):'<span class="muted">pas de compte rendu</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucune réunion programmée. Programmez-la dans « Séances individuelles ».</p>';})()}
+  <h3>Documents déposés</h3>${(d.docs||[]).length?`<table><tbody>${d.docs.slice().reverse().map(f=>`<tr><td><a href="#" data-doc="${esc(f.id)}">${esc(f.name)}</a></td><td>${esc(f.etape||'')}</td><td>${kb(f.size)}</td><td>${new Date(f.at).toLocaleDateString('fr-FR')}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucun document.</p>'}
+  <h3>Stages</h3>${(d.stages||[]).length?`<table><tbody>${d.stages.map(x=>`<tr><td><b>${esc(x.service)}</b></td><td>${esc(x.lieu)}</td><td>${C.fmtD(x.debut)} → ${C.fmtD(x.fin)}</td><td>${esc(x.encadrant)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucun stage.</p>'}
+  <h3>Formations à suivre</h3>${(d.formations||[]).length?`<table><tbody>${d.formations.map(x=>`<tr><td>${x.lien?`<a href="${esc(x.lien)}" target="_blank">${esc(x.titre)}</a>`:esc(x.titre)}</td><td>${x.echeance?'avant le '+C.fmtD(x.echeance):''}</td><td>${x.done?'<span class="pill ok">suivie</span>':'<span class="pill">à suivre</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucune.</p>'}`;
+  box.scrollIntoView({behavior:'smooth'});
+}
+async function dlDoc(url){const r=await api(url);if(!r.ok)return alert(r.error);const f=r.file,b=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0)),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:f.type}));a.download=f.name;a.click();}
+$('rOu').onchange=()=>{$('rLieuW').hidden=$('rOu').value==='teams';};
+$('rStu').addEventListener('focus',async()=>{if(STU)return;const r=await api('me/students');if(r.ok){STU=r.students;$('dlStu').innerHTML=STU.map(x=>`<option value="${esc(x.n)} · ${esc(x.p)}">`).join('');}},{once:true});
+$('rForm').onsubmit=async ev=>{ev.preventDefault();$('rErr').textContent='';$('rMsg').textContent='';
+  const v=$('rStu').value.trim(),s0=(STU||[]).find(x=>`${x.n} · ${x.p}`===v||x.e===v.toLowerCase());
+  if(!s0)return $('rErr').textContent='Choisissez l’étudiant dans la liste (tapez son nom).';
+  const b={studentEmail:s0.e,type:$('rType').value,titre:$('rTitre').value.trim(),date:$('rDate').value,debut:$('rDebut').value,fin:$('rFin').value,teams:$('rOu').value==='teams',lieu:$('rLieu').value.trim(),note:$('rNote').value.trim()};
+  $('rGo').disabled=true;const r=await api('me/rdv',b);$('rGo').disabled=false;
+  if(!r.ok)return $('rErr').textContent=r.error;
+  window.open(teamsUrl(r.rdv),'_blank');$('rMsg').textContent=`Séance enregistrée. ${r.rdv.teams?'Teams':'Outlook'} s’ouvre avec l’invitation : cliquez sur Envoyer.`;
+  $('rTitre').value='';$('rNote').value='';await load();};
+document.addEventListener('click',async ev=>{
+  const c=ev.target.closest('[data-copy]');if(c){navigator.clipboard?.writeText(c.dataset.copy);c.textContent='Lien copié ✓';return;}
+  const l=ev.target.closest('[data-late]');if(l){openLate(l.dataset.late);return;}
+  const g=ev.target.closest('[data-latego]');if(g){const em=[...document.querySelectorAll('#lateRows input:checked')].map(x=>x.value);if(!em.length)return $('lateMsg').textContent='Cochez au moins un étudiant.';g.disabled=true;const r=await api('me/late',{id:g.dataset.latego,emails:em});g.disabled=false;if(!r.ok)return $('lateMsg').textContent=r.error;openLate(g.dataset.latego);return;}
+  const s1=ev.target.closest('tr[data-st]');if(s1){openEnc(s1.dataset.st);return;}
+  if(ev.target.id==='encX'){$('encCard').hidden=true;return;}
+  const dd=ev.target.closest('[data-doc]');if(dd&&ENC){ev.preventDefault();dlDoc(`me/encadre?email=${encodeURIComponent(ENC.student.email)}&doc=${dd.dataset.doc}`);return;}
+  const vv=ev.target.closest('[data-val]');if(vv&&ENC){const et=vv.dataset.et,com=et==='a_revoir'?prompt('Ce qu’il faut revoir (visible par l’étudiant) :')||'':'';const r=await api('me/encadre',{email:ENC.student.email,etape:vv.dataset.val,etat:et,commentaire:com});if(!r.ok)return alert(r.error);openEnc(ENC.student.email);load();return;}
+  const se=ev.target.closest('[data-sje]');if(se){const x=SJ.find(y=>y.id===se.dataset.sje);sjEdit=x.id;$('sjType').value=x.type;$('sjPlaces').value=x.places;$('sjTitre').value=x.titre;$('sjDesc').value=x.description||'';$('sjMots').value=x.motsCles||'';$('sjGo').textContent='Enregistrer le sujet';$('sjNew').hidden=false;$('sjT').textContent='Modifier le sujet';scrollTo({top:0,behavior:'smooth'});return;}
+  const sc=ev.target.closest('[data-sjc]');if(sc){const r=await api('me/sujet',{id:sc.dataset.sjc,onlyClose:true,closed:sc.dataset.cl==='1'});if(!r.ok)return alert(r.error);loadSujets();return;}
+  const dc=ev.target.closest('[data-dec]');if(dc){const acc=dc.dataset.dec==='acceptee';const m=prompt(acc?'Message pour l’étudiant (facultatif) :':'Motif du refus (visible par l’étudiant, facultatif) :');if(m===null)return;dc.disabled=true;const r=await api('me/candidature',{sujetId:dc.dataset.sj,email:dc.dataset.em,decision:dc.dataset.dec,message:m});if(!r.ok){dc.disabled=false;return alert(r.error);}loadSujets();load();return;}
+  const cr=ev.target.closest('[data-cr]');if(cr){const r0=(D.rdv||[]).find(x=>x.id===cr.dataset.cr);const tenue=confirm('La séance a-t-elle eu lieu ?\nOK = oui · Annuler = non tenue');const txt=prompt(tenue?'Compte rendu (points discutés, décisions) :':'Motif (séance non tenue) :',r0?.compteRendu||'');if(txt===null)return;const nx=tenue?prompt('Prochaines étapes pour l’étudiant (facultatif) :',r0?.prochaines||'')||'':'';const r=await api('me/rdv',{report:cr.dataset.cr,compteRendu:txt,prochaines:nx,tenue});if(!r.ok)return alert(r.error);load();return;}
+  const cx=ev.target.closest('[data-cx]');if(cx){if(!confirm('Annuler cette séance ? Pensez à prévenir l’étudiant dans Teams ou Outlook.'))return;const r=await api('me/rdv',{cancel:cx.dataset.cx});if(!r.ok)return alert(r.error);load();return;}
+});
 document.addEventListener('click',ev=>{if(!D)return;const a=ev.target.closest('[data-per]');if(a){per=a.dataset.per;render();return;}const b=ev.target.closest('[data-pf]');if(b){pf=b.dataset.pf;render();}});
 $('week').onchange=load;
 $('prev').onclick=()=>{$('week').value=C.addDays(C.mondayOf($('week').value),-7);load();};
